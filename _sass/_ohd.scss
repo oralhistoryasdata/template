@@ -16,15 +16,44 @@
     font-size: 12px;
 }
 
+/* transcript lines while a topic or search is active (js/transcript-js.html):
+   matches are tinted, the rest are dimmed by color only, so no line changes size */
 .featured .words {
     background-color: aquamarine !important;
     color: black !important;
 }
 
+.line.dimmed .words {
+    color: #6c757d;
+}
+
+/* the line last jumped to */
 .border-featured .words {
     border-left: 1px solid black !important;
     border-left-width: thick !important;
     background-color: aquamarine !important;
+}
+
+.line:focus {
+    outline: none;
+}
+
+.line:focus-visible .words {
+    outline: 2px solid var(--bs-primary, #0d6efd);
+    outline-offset: 2px;
+}
+
+/* a line reached by link or jump stops clear of the sticky search bar */
+#contents-container .line {
+    scroll-margin-top: 6rem;
+}
+
+/* search matches */
+mark.ohd-hit {
+    padding: 0 0.1em;
+    background-color: #ffe066;
+    color: #000;
+    border-radius: 2px;
 }
 
 .btn-outline-dark:hover {
@@ -39,25 +68,34 @@
     vertical-align:top;
 }
 
-// tab to show/hide  filters options for transcripts
+// pull tab that hides/shows the search and filter bar (only the reader operates it)
 
 .filter-tab {
     position: absolute;
-    bottom:-17px;
-    right: 0%;
-    transform: translateY(50%);    
+    top: 100%;
+    right: 0;
+    width: auto;
     border-radius: 0 0 5px 5px;
     cursor: pointer;
-    transition: all 0.5s ease;
   }
 
-  .filter-tab:hover {
-    background-color: #0056b3;
+  .filter-tab:hover,
+  .filter-tab:focus-visible {
+    background-color: #0056b3 !important;
+  }
+
+  #filters-search {
+    transition: transform 0.3s ease;
+    #show-filters-text{
+        display:none;
+    }
+    #hide-filters-text{
+        display:block;
+    }
   }
 
   #filters-search.retracted {
     transform: translateY(-100%);
-    transition: all 0.5s ease;
     #show-filters-text{
         display:block;
     }
@@ -66,15 +104,15 @@
     }
   }
 
-  #filters-search {
-    transition: transform 0.5s ease;
-    #show-filters-text{
-        display:none;
+  #filters-search #numberof {
+    min-width: 0;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    #filters-search {
+        transition: none;
     }
-    #hide-filters-text{
-        display:block;
-    }
-}
+  }
 
 .timestamp-link{
     color: #436a71 !important;
@@ -210,14 +248,12 @@
     }
 
     #filters-search .filter-tab {
-        width: auto;
-        bottom: -12px;
         padding: 0.15rem 0.75rem !important;
         font-size: 0.75rem;
         line-height: 1.4;
     }
 
-    #filters-search #linecount {
+    #filters-search #numberof {
         font-size: 0.85rem;
     }
 }

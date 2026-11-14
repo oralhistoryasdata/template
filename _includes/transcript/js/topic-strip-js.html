@@ -2,7 +2,7 @@
 /*
  * Interview topic bar (canvas #colorViz, markup in _includes/transcript/item/transcript-viz.html).
  *  - Reads the transcript lines already on the page (.line in #contents-container,
- *    each classed with its topic slugs) and draws them start to finish, every
+ *    each listing its topic slugs in data-tags) and draws them start to finish, every
  *    tagged line colored by its topic(s); a line with several topics is split
  *    into bands, as on the topic visualization page.
  *  - The topic filter, search and line jumps in transcript-js.html drive it through
@@ -52,8 +52,7 @@
     var container = document.getElementById('contents-container');
     if (!container) return;
     Array.prototype.forEach.call(container.querySelectorAll('.line'), function (el, i) {
-      var tags = [];
-      el.classList.forEach(function (name) { if (topics[name]) tags.push(name); });
+      var tags = (el.dataset.tags || '').split(/\s+/).filter(function (name) { return topics[name]; });
       lines.push({ el: el, tags: tags });
       byId[el.id] = i;
       if (tags.length) tagged.push(i);
