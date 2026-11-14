@@ -114,6 +114,183 @@ mark.ohd-hit {
     }
   }
 
+/* ---------- player bar ----------
+   The player (#media-dock) sits in #media-slot at the top of an interview. When the
+   reader calls for it while reading, it is pinned along the bottom of the window as
+   .is-docked. Markup: _includes/transcript/item/av.html. Behaviour:
+   _includes/transcript/js/media-dock-js.html. */
+
+.media-dock-head {
+    display: none;
+}
+
+.media-dock.is-docked {
+    position: fixed;
+    bottom: 0;
+    left: var(--media-dock-left, 0);
+    width: var(--media-dock-width, 100%);
+    z-index: 1030;
+    display: grid;
+    grid-template-columns: clamp(140px, 30%, 240px) minmax(0, 1fr);
+    gap: 0.5rem 0.75rem;
+    align-items: center;
+    padding: 0.5rem 0.75rem;
+    background: #fff;
+    border: 1px solid var(--bs-border-color, #dee2e6);
+    border-bottom: 0;
+    border-radius: 0.5rem 0.5rem 0 0;
+    box-shadow: 0 -0.25rem 1rem rgba(0, 0, 0, 0.15);
+    animation: media-dock-in 0.2s ease-out;
+
+    .media-dock-head {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) auto auto;
+        gap: 0.4rem 0.5rem;
+        align-items: center;
+        grid-column: 2;
+        grid-row: 1;
+        min-width: 0;
+    }
+
+    .media-dock-title {
+        font-weight: 600;
+        font-size: 0.95rem;
+    }
+
+    .media-dock-close {
+        grid-column: 3;
+    }
+
+    .media-dock-strip {
+        grid-column: 1 / -1;
+        width: 100%;
+    }
+
+    .interview-object {
+        grid-column: 1;
+        grid-row: 1;
+        margin: 0 !important;
+    }
+
+    // embeds with a fixed height (Internet Archive, SoundCloud) fit the bar
+    .interview-object > iframe,
+    #soundcloud-player {
+        height: 110px;
+    }
+}
+
+// audio: the title row above, the controls across the bar beneath
+.media-dock--audio.is-docked {
+    grid-template-columns: minmax(0, 1fr);
+
+    .media-dock-head,
+    .interview-object {
+        grid-column: 1;
+    }
+
+    .interview-object {
+        grid-row: 2;
+    }
+
+    audio {
+        display: block;
+        height: 2.5rem;
+    }
+}
+
+// "Hide video": the bar keeps playing as a single row; the video is clipped, not removed
+.media-dock--video.is-docked.is-collapsed {
+    grid-template-columns: minmax(0, 1fr);
+
+    .media-dock-head {
+        grid-column: 1;
+    }
+
+    .interview-object {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip-path: inset(50%);
+    }
+}
+
+@keyframes media-dock-in {
+    from {
+        transform: translateY(100%);
+    }
+    to {
+        transform: translateY(0);
+    }
+}
+
+// the tab that calls the bar up, shown once the player at the top is out of view
+.media-tab {
+    position: fixed;
+    bottom: 0;
+    left: max(0.75rem, var(--media-dock-left, 0.75rem));
+    z-index: 1030;
+    border-radius: 0.4rem 0.4rem 0 0;
+    padding: 0.3rem 0.8rem;
+}
+
+.media-tab-icon::before {
+    content: "\25B6";
+    font-size: 0.7em;
+    margin-right: 0.15rem;
+}
+
+.media-tab.is-playing .media-tab-icon::before {
+    content: "\25CF";
+    color: #ff6b6b;
+    animation: media-tab-pulse 1.6s ease-in-out infinite;
+}
+
+@keyframes media-tab-pulse {
+    50% {
+        opacity: 0.35;
+    }
+}
+
+// keep the end of the page, and the back-to-top button, clear of the open bar
+body.media-dock-open {
+    // body is a flex column (see _layouts/default.html), so add the room as a last item
+    &::after {
+        content: "";
+        flex: 0 0 var(--media-dock-height, 0px);
+    }
+
+    #scroll-to-top {
+        bottom: calc(var(--media-dock-height, 0px) + 12px);
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .media-dock.is-docked,
+    .media-tab.is-playing .media-tab-icon::before {
+        animation: none;
+    }
+}
+
+@media print {
+    .media-dock.is-docked {
+        position: static;
+        display: block;
+        width: auto;
+        box-shadow: none;
+        border: 0;
+    }
+}
+
+/* on phones the timestamp sits above the text it marks, not under it */
+@media (max-width: 767.98px) {
+    #contents-container .line > .timestamp {
+        order: -1;
+        text-align: left !important;
+        margin-bottom: 0.15rem !important;
+    }
+}
+
 .timestamp-link{
     color: #436a71 !important;
     text-decoration: none !important;

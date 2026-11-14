@@ -14,6 +14,7 @@
     stepper takes a second row. Behaviour: _includes/transcript/js/transcript-js.html.
     Styles: #filters-search in _sass/_ohd.scss. {%- endcomment -%}
 {%- if site.data.filters and uniqueSubjects.size > 0 -%}{%- assign has-topics = true -%}{%- else -%}{%- assign has-topics = false -%}{%- endif %}
+<div id="filters-sentinel" aria-hidden="true" style="height: 1px; margin-bottom: -1px;"></div>
 <div class="row my-3 {% unless site.data.theme.search-and-filters-sticky == false %}sticky-top {% endunless %}bg-white border-bottom border-left border-right d-print-none py-2 py-md-3 w-md-75 align-items-center"
     id="filters-search">
     <div class="col-6 col-lg-3 {% unless has-topics %}d-none{% endunless %}">

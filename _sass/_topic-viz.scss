@@ -622,8 +622,9 @@
     font-size: 0.875rem;
 }
 
-/* in the floating media box (media-scroll) the bar is all that shows */
-.media-scroll-wrapper .tv-transcript-strip {
-    height: 2rem;
-    margin: 0.25rem 0;
+/* the thinner copy in the player bar (.media-dock in _sass/_ohd.scss) */
+.media-dock-strip.tv-transcript-strip {
+    --tv-strip: #e6e9ed;
+    height: 1.5rem;
+    margin: 0;
 }

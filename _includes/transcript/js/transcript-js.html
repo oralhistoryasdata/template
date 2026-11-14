@@ -371,37 +371,30 @@
   document.addEventListener('DOMContentLoaded', function () {
     var filtersSearch = byIdEl('filters-search');
     var filterTab = byIdEl('filter-tab');
-    var upperElement = byIdEl('upper-content');
-    var step0 = byIdEl('step0');
+    var sentinel = byIdEl('filters-sentinel');
 
-    // Hold the top section at the height of the player + details + topic bar, so the page
-    // keeps its length when that block floats (media-scroll).
-    if (upperElement && step0) {
-      var upperHeight = upperElement.offsetHeight;
-      if (upperHeight < 300) {
-        step0.style.minHeight = {% if site.data.filters or page.object_location %}"350px"{% else %}"150px"{% endif %};
-      } else {
-        step0.style.minHeight = upperHeight + "px";
+    {% unless site.data.theme.search-and-filters == false or site.data.theme.search-and-filters-sticky == false %}
+    // The pull tab hides and shows the bar while it is stuck to the top of the window.
+    // Only the reader operates it; the page never hides the bar.
+    if (filterTab && filtersSearch) {
+      var setRetracted = function (retracted) {
+        filtersSearch.classList.toggle('retracted', retracted);
+        filterTab.setAttribute('aria-expanded', retracted ? 'false' : 'true');
+      };
+      filterTab.addEventListener('click', function () {
+        setRetracted(!filtersSearch.classList.contains('retracted'));
+      });
+      if (sentinel && window.IntersectionObserver) {
+        // The root reaches far below the window, so the marker above the bar counts as
+        // "in view" until it passes the top edge - also when the page jumps past it.
+        new IntersectionObserver(function (entries) {
+          var stuck = !entries[entries.length - 1].isIntersecting;
+          filterTab.classList.toggle('d-none', !stuck);
+          if (!stuck) setRetracted(false);
+        }, { rootMargin: '0px 0px 1000000px 0px' }).observe(sentinel);
       }
     }
-
-    {% unless site.data.theme.search-and-filters == false %}
-    // the pull tab hides and shows the bar; only the reader does this, never the page
-    if (filterTab && filtersSearch) filterTab.addEventListener('click', function () {
-      var retracted = filtersSearch.classList.toggle('retracted');
-      filterTab.setAttribute('aria-expanded', retracted ? 'false' : 'true');
-    });
     {% endunless %}
-
-    var scrollTopButton = byIdEl('scroll-to-top');
-    if (scrollTopButton) scrollTopButton.addEventListener('click', function () {
-      if (filtersSearch) filtersSearch.classList.remove('retracted');
-      {% if site.data.theme.media-scroll == true %}
-      if (upperElement && upperElement.classList.contains('media-scroll-wrapper')) {
-        setTimeout(function () { upperElement.classList.remove('media-scroll-wrapper'); }, 200);
-      }
-      {% endif %}
-    });
 
     init();
   });
