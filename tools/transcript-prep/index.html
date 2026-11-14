@@ -1,0 +1,156 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>OHD Transcript Prep</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="top">
+    <div class="wrap top-row">
+      <div>
+        <h1>Transcript Prep</h1>
+        <p class="lede">Turn interview transcripts into Oral History as Data files, then find and tag their topics.</p>
+      </div>
+      <div class="top-actions">
+        <button type="button" class="quiet" id="project-open">Open project</button>
+        <button type="button" class="quiet" id="project-save">Save project</button>
+        <input type="file" id="project-file" accept=".json" hidden>
+      </div>
+    </div>
+    <nav class="wrap steps" aria-label="Steps">
+      <button type="button" data-step="1"><b>1</b> Add transcripts</button>
+      <button type="button" data-step="2"><b>2</b> Find topics</button>
+      <button type="button" data-step="3"><b>3</b> Review topics</button>
+      <button type="button" data-step="4"><b>4</b> Tag and export</button>
+    </nav>
+  </header>
+
+  <main class="wrap">
+    <div id="message" class="message" role="status" aria-live="polite" hidden></div>
+
+    <!-- 1 -->
+    <section id="step-1" class="step">
+      <h2>Add your transcripts</h2>
+      <p>Word (.docx), PDF, rich text (.rtf), plain text (.txt), captions (.vtt, .srt), or existing OHD transcripts (.csv). Files are read on this computer; nothing is uploaded in this step.</p>
+      <label class="drop" id="drop">
+        <input type="file" id="files" multiple accept=".docx,.pdf,.rtf,.txt,.md,.vtt,.srt,.csv">
+        <span><b>Choose files</b> or drop them here</span>
+      </label>
+      <div id="file-list"></div>
+      <div class="next-row" id="step-1-next" hidden>
+        <button type="button" class="quiet" id="export-plain">Download transcripts without topics</button>
+        <button type="button" class="primary" data-go="2">Next: find topics</button>
+      </div>
+    </section>
+
+    <!-- 2 -->
+    <section id="step-2" class="step" hidden>
+      <h2>Find the topics</h2>
+      <p>An AI model reads each interview and lists what it covers, then combines those lists into one set of topics for the whole collection. You review and edit that set before anything is tagged.</p>
+
+      <fieldset class="panel" id="ai-panel">
+        <legend>AI connection</legend>
+        <p class="notice" id="ai-notice"></p>
+        <div class="grid">
+          <label>Service
+            <select id="ai-preset"></select>
+          </label>
+          <label>API key <a id="ai-key-link" target="_blank" rel="noopener" hidden>Where do I get one?</a>
+            <input type="password" id="ai-key" autocomplete="off" spellcheck="false">
+          </label>
+          <label>Model
+            <span class="with-button">
+              <input type="text" id="ai-model" list="ai-models" autocomplete="off" spellcheck="false" placeholder="Load models, or type a model name">
+              <button type="button" id="ai-load">Load models</button>
+            </span>
+            <datalist id="ai-models"></datalist>
+          </label>
+          <label id="ai-base-row">Address
+            <input type="url" id="ai-base" spellcheck="false">
+          </label>
+        </div>
+        <details>
+          <summary>More settings</summary>
+          <div class="grid">
+            <label>Amount of text per request
+              <select id="ai-chunk">
+                <option value="12000">Small (for local or older models)</option>
+                <option value="40000" selected>Normal</option>
+                <option value="160000">Large (whole interviews, for models with a large context)</option>
+              </select>
+            </label>
+            <label>Request format
+              <select id="ai-format">
+                <option value="openai">OpenAI-compatible</option>
+                <option value="anthropic">Anthropic</option>
+                <option value="gemini">Gemini</option>
+              </select>
+            </label>
+            <label class="check"><input type="checkbox" id="ai-remember"> Remember the key in this browser</label>
+          </div>
+        </details>
+      </fieldset>
+
+      <div class="panel">
+        <label class="range">Aim for about <output id="target-out">14</output> topics
+          <input type="range" id="target" min="8" max="20" value="14">
+        </label>
+        <p class="hint">The site colors up to 20 topics. Between 10 and 16 usually reads best.</p>
+        <p id="estimate" class="hint"></p>
+        <div class="next-row">
+          <label class="quiet-file">Start from an existing filters.csv <input type="file" id="filters-file" accept=".csv"></label>
+          <button type="button" class="primary" id="discover">Find topics</button>
+        </div>
+        <div id="discover-progress" class="progress" hidden></div>
+      </div>
+    </section>
+
+    <!-- 3 -->
+    <section id="step-3" class="step" hidden>
+      <h2>Review the topics</h2>
+      <p>This list is yours to change. Rename, reword, delete, reorder or add topics until it describes the collection the way you would. The order sets each topic's color on the site.</p>
+      <div id="topic-list"></div>
+      <div class="next-row">
+        <button type="button" id="topic-add">Add a topic</button>
+        <span class="grow" id="topic-count"></span>
+        <button type="button" class="primary" data-go="4">Next: tag the interviews</button>
+      </div>
+    </section>
+
+    <!-- 4 -->
+    <section id="step-4" class="step" hidden>
+      <h2>Tag and export</h2>
+      <p>The model marks where each topic is discussed, by line number. The words of the transcripts are never changed.</p>
+      <div class="panel">
+        <div class="next-row">
+          <label class="check"><input type="checkbox" id="keep-tags"> Keep tags already in the transcripts</label>
+          <span class="grow"></span>
+          <button type="button" class="primary" id="tag-all">Tag all interviews</button>
+        </div>
+        <div id="tag-progress" class="progress" hidden></div>
+      </div>
+      <div id="tagged-list"></div>
+      <div class="panel" id="export-panel" hidden>
+        <h3>Export</h3>
+        <p>The download holds <code>_data/transcripts/</code> (one CSV per interview), <code>_data/filters.csv</code> (your topics) and a starter metadata file. Put the first two in your site's <code>_data</code> folder.</p>
+        <div class="next-row">
+          <button type="button" class="primary" id="export-zip">Download .zip</button>
+          <button type="button" id="export-site" hidden>Save into this site's _data folder</button>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="wrap foot">
+    <p>Part of <a href="https://oralhistoryasdata.github.io/" target="_blank" rel="noopener">Oral History as Data</a>. This page runs in your browser. Transcript text leaves this computer only in steps 2 and 4, and only to the AI service you choose.</p>
+  </footer>
+
+  <script src="js/parse.js"></script>
+  <script src="js/readers.js"></script>
+  <script src="js/prompts.js"></script>
+  <script src="js/providers.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>

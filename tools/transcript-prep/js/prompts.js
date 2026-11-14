@@ -1,0 +1,186 @@
+/*
+ * The instructions and answer formats sent to the AI model. Shared by the browser tool
+ * (js/app.js) and described for the Claude Code skill (.claude/skills/ohd-transcripts).
+ *
+ * The model only ever reads numbered lines and answers with line numbers. It never
+ * rewrites transcript text; code applies its answers to the CSV files.
+ */
+(function (root) {
+  'use strict';
+
+  var SHARED = [
+    'You are helping an oral history project index its interviews so that readers of a public web exhibit can find passages by topic.',
+    'Each interview is given as numbered lines: [line number] SPEAKER: text. A line is one paragraph or one turn of speech.',
+    'Answer only with the JSON object described. Refer to passages by line number. Never quote, correct or rewrite the transcript.'
+  ].join('\n');
+
+  var FORMAT = {
+    system: 'You look at the opening of a transcript file and describe how it is laid out, so that a program can split it into speaker turns. Answer only with the JSON object described.',
+    user: function (sample) {
+      return [
+        'Below are lines from a transcript file, as extracted from a document (there may be scanning errors).',
+        'Decide how turns are marked:',
+        '- "speakers": turns begin with a speaker label followed by a colon, such as "JS:", "Q:", "Interviewer:" or "Mary Smith:".',
+        '- "stamps": each block begins with a line holding a time (and perhaps a speaker name), with the words on the lines after it.',
+        '- "plain": neither; just paragraphs.',
+        'List every speaker label exactly as it is written in the file, without the colon (for example "JS", "Q"). Include labels a scanner may have garbled only if they clearly recur.',
+        'If you can tell who each label is from the text, give their full names.',
+        '',
+        '<transcript_sample>',
+        sample,
+        '</transcript_sample>'
+      ].join('\n');
+    },
+    schema: {
+      type: 'object',
+      properties: {
+        mode: { type: 'string', enum: ['speakers', 'stamps', 'plain'] },
+        speakers: {
+          type: 'array',
+          items: {
+            type: 'object',
+            properties: { label: { type: 'string' }, name: { type: 'string' } },
+            required: ['label', 'name'],
+            additionalProperties: false
+          }
+        },
+        note: { type: 'string' }
+      },
+      required: ['mode', 'speakers', 'note'],
+      additionalProperties: false
+    }
+  };
+
+  var DISCOVER = {
+    system: SHARED,
+    user: function (interview, part) {
+      return [
+        'Read this ' + (part ? 'part of an ' : '') + 'interview and list the topics it covers, as a researcher would when first coding it.',
+        '',
+        'For each topic give:',
+        '- name: two to four plain words a general reader would recognise (for example "farm work", "schooling", "courtship and marriage").',
+        '- description: one sentence on what is said about it here.',
+        '- ranges: the passages where it is discussed, as [first line, last line] pairs.',
+        '',
+        'Aim for 6 to 14 topics. Prefer topics that another interview in the same collection might share over ones unique to a single anecdote. Leave out greetings, recording set-up and small talk.',
+        'Also give a one- or two-sentence summary of the interview, and the names of the interviewee and interviewer if the text makes them clear (otherwise an empty string).',
+        '',
+        '<interview id="' + interview.id + '">',
+        part || interview.numbered,
+        '</interview>'
+      ].join('\n');
+    },
+    schema: {
+      type: 'object',
+      properties: {
+        summary: { type: 'string' },
+        interviewee: { type: 'string' },
+        interviewer: { type: 'string' },
+        topics: {
+          type: 'array',
+          items: {
+            type: 'object',
+            properties: {
+              name: { type: 'string' },
+              description: { type: 'string' },
+              ranges: { type: 'array', items: { type: 'array', items: { type: 'integer' } } }
+            },
+            required: ['name', 'description', 'ranges'],
+            additionalProperties: false
+          }
+        }
+      },
+      required: ['summary', 'interviewee', 'interviewer', 'topics'],
+      additionalProperties: false
+    }
+  };
+
+  var CONSOLIDATE = {
+    system: SHARED,
+    user: function (candidates, target, keep) {
+      return [
+        'Below are the topics found separately in each interview of one collection, with how many lines each covers.',
+        'Combine them into a single list of about ' + target + ' topics (never more than 20) for the whole collection. Readers will use this list to browse every interview, and each topic gets its own color in a chart.',
+        '',
+        'A good list:',
+        '- covers what most of the collection is about; merge near-duplicates and fold small topics into broader ones;',
+        '- has topics that are distinct from one another, each broad enough to occur in several interviews where the collection allows;',
+        '- uses plain words, not jargon or abbreviations.',
+        '',
+        'For each topic give:',
+        '- tag: a short label of one or two lowercase words, shown on buttons (for example "farming", "school days"). Letters, digits and spaces only.',
+        '- description: a phrase of up to eight words that completes "passages about ..." (for example "work on the farm and ranch").',
+        '- guidance: one or two sentences telling a coder what belongs under this topic and what does not.',
+        '- merged: the names of the candidate topics you folded into it.',
+        keep && keep.length ? '\nKeep these existing topics, with their tags unchanged, and add others around them:\n' + keep.map(function (t) { return '- ' + t.tag + ': ' + t.description; }).join('\n') : '',
+        '',
+        '<candidate_topics>',
+        candidates,
+        '</candidate_topics>'
+      ].join('\n');
+    },
+    schema: {
+      type: 'object',
+      properties: {
+        topics: {
+          type: 'array',
+          items: {
+            type: 'object',
+            properties: {
+              tag: { type: 'string' },
+              description: { type: 'string' },
+              guidance: { type: 'string' },
+              merged: { type: 'array', items: { type: 'string' } }
+            },
+            required: ['tag', 'description', 'guidance', 'merged'],
+            additionalProperties: false
+          }
+        }
+      },
+      required: ['topics'],
+      additionalProperties: false
+    }
+  };
+
+  var TAG = {
+    system: SHARED,
+    user: function (interview, part, topics) {
+      return [
+        'Mark where each topic below is discussed in this ' + (part ? 'part of an ' : '') + 'interview.',
+        '',
+        '<topics>',
+        topics.map(function (t) { return '- ' + t.tag + ': ' + t.description + (t.guidance ? ' (' + t.guidance + ')' : ''); }).join('\n'),
+        '</topics>',
+        '',
+        'Rules:',
+        '- Use only the tags listed, spelled exactly as given.',
+        '- Give each passage as a range of consecutive lines. Include the question that opens a passage and the short replies inside it, so a reader who jumps there has the context.',
+        '- A line may carry more than one topic; give a separate range for each.',
+        '- Tag a passage only when the topic is really being discussed, not merely mentioned in passing. Leave greetings, set-up and small talk untagged. It is normal for a good share of the lines to carry no tag.',
+        '- Every line number must be one that appears below.',
+        '',
+        '<interview id="' + interview.id + '">',
+        part || interview.numbered,
+        '</interview>'
+      ].join('\n');
+    },
+    schema: {
+      type: 'object',
+      properties: {
+        ranges: {
+          type: 'array',
+          items: {
+            type: 'object',
+            properties: { start: { type: 'integer' }, end: { type: 'integer' }, tag: { type: 'string' } },
+            required: ['start', 'end', 'tag'],
+            additionalProperties: false
+          }
+        }
+      },
+      required: ['ranges'],
+      additionalProperties: false
+    }
+  };
+
+  root.OHDPrompts = { format: FORMAT, discover: DISCOVER, consolidate: CONSOLIDATE, tag: TAG };
+})(typeof window !== 'undefined' ? window : globalThis);

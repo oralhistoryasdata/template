@@ -1,0 +1,893 @@
+/*
+ * The transcript prep tool: four steps on one page.
+ *   1  files -> rows            (js/readers.js, js/parse.js)
+ *   2  rows -> candidate topics -> one topic list   (js/prompts.js, js/providers.js)
+ *   3  the person edits the topic list
+ *   4  topic list + rows -> tags on rows -> files for the site
+ *
+ * The model answers with line numbers only; applyRanges() below is the one place its
+ * answers touch the transcripts.
+ */
+(function () {
+  'use strict';
+
+  // the site's topic colors, in order (_includes/transcript/topic-colors.html)
+  var PALETTE = ['#e6194b', '#3cb44b', '#d99500', '#4363d8', '#f06800', '#911eb4', '#00a9c4', '#f032e6', '#a0a800', '#ff658a',
+    '#008080', '#a77bea', '#9a6324', '#b0437a', '#800000', '#1eb08f', '#808000', '#c9746b', '#000075', '#808080'];
+  var MAX_TOPICS = 20;
+  var SETTINGS_KEY = 'ohd-transcript-prep-settings';
+
+  var state = {
+    step: 1,
+    files: [],     // { uid, name, id, source, options, parsed, names, meta, candidates, tagged, error, open }
+    topics: [],    // { tag, description, guidance, merged }
+    target: 14,
+    ai: { preset: 'claude', format: 'anthropic', base: '', key: '', model: '', chunk: 40000, remember: false },
+    site: null     // set when the page is served by serve.py
+  };
+  var busy = false;
+  var uid = 0;
+
+  /* ---------- small helpers ---------- */
+
+  function $(id) { return document.getElementById(id); }
+
+  function el(tag, attrs) {
+    var node = document.createElement(tag);
+    Object.keys(attrs || {}).forEach(function (key) {
+      var value = attrs[key];
+      if (value === false || value === null || value === undefined) return;
+      if (key === 'class') node.className = value;
+      else if (key === 'text') node.textContent = value;
+      else if (key.slice(0, 2) === 'on') node.addEventListener(key.slice(2), value);
+      else if (key === 'value') node.value = value;
+      else node.setAttribute(key, value === true ? '' : value);
+    });
+    for (var i = 2; i < arguments.length; i++) {
+      var child = arguments[i];
+      if (child === null || child === undefined || child === false) continue;
+      node.appendChild(typeof child === 'string' ? document.createTextNode(child) : child);
+    }
+    return node;
+  }
+
+  function say(text, detail, good) {
+    var box = $('message');
+    box.textContent = '';
+    if (!text) { box.hidden = true; return; }
+    box.className = 'message' + (good ? ' good' : '');
+    box.appendChild(document.createTextNode(text));
+    if (detail) box.appendChild(el('small', { text: detail }));
+    box.hidden = false;
+    if (!good) box.scrollIntoView({ block: 'nearest' });
+  }
+
+  function fail(error) {
+    console.error(error);
+    say(error.message || String(error), error.detail);
+  }
+
+  function plural(n, word) { return n.toLocaleString() + ' ' + word + (n === 1 ? '' : 's'); }
+
+  function download(name, blob) {
+    var link = el('a', { href: URL.createObjectURL(blob), download: name });
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    setTimeout(function () { URL.revokeObjectURL(link.href); }, 2000);
+  }
+
+  function ready(file) { return file.parsed && file.parsed.rows.length > 0; }
+  function readyFiles() { return state.files.filter(ready); }
+
+  function tagSlug(tag) { return OHDParse.slug(tag); }
+
+  // tags as people type them -> something the site can use: lowercase words, no punctuation
+  function cleanTag(tag) {
+    return String(tag).toLowerCase().replace(/[^a-z0-9 ]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 30);
+  }
+
+  /* ---------- step 1: files ---------- */
+
+  function uniqueId(base) {
+    var id = base || 'interview', n = 2;
+    while (state.files.some(function (f) { return f.id === id; })) id = base + '-' + n++;
+    return id;
+  }
+
+  function parseFile(file) {
+    var source = file.source;
+    var result;
+    if (source.kind === 'captions') result = OHDParse.captionsToRows(source.text);
+    else if (source.kind === 'csv') result = OHDParse.csvToRows(source.text);
+    else {
+      var labels = file.options.speakers.split(',').map(function (s) { return s.trim(); }).filter(Boolean);
+      result = OHDParse.toRows(source.text, { mode: file.options.mode, speakers: labels, paragraphs: source.paragraphs });
+    }
+    if (!result) throw new Error('This CSV has no "words" column, so it is not an OHD transcript.');
+    file.parsed = result;
+    file.tagged = result.rows.some(function (row) { return row.tags; });
+    result.info.speakers.forEach(function (label) { if (file.names[label] === undefined) file.names[label] = ''; });
+  }
+
+  function addFiles(list) {
+    say('');
+    var queue = Array.prototype.slice.call(list);
+    var next = function () {
+      var picked = queue.shift();
+      if (!picked) { render(); return; }
+      var file = {
+        uid: ++uid, name: picked.name, id: uniqueId(OHDParse.slug(picked.name.replace(/\.[^.]+$/, ''))),
+        source: null, options: { mode: 'auto', speakers: '' }, parsed: null, names: {}, meta: {}, candidates: null, tagged: false, error: '', open: false
+      };
+      state.files.push(file);
+      renderFiles();
+      OHDRead.file(picked).then(function (source) {
+        file.source = source;
+        parseFile(file);
+      }).catch(function (error) {
+        file.error = error.message || String(error);
+      }).then(next);
+    };
+    next();
+  }
+
+  function askLayout(file, button) {
+    if (!connectionReady()) return;
+    var lines = file.source.text.split('\n').filter(function (line) { return line.trim() && line !== '\f'; });
+    var middle = Math.floor(lines.length / 2);
+    var sample = lines.slice(0, 70).concat(['[...]'], lines.slice(middle, middle + 40)).join('\n').slice(0, 9000);
+    button.disabled = true;
+    button.textContent = 'Asking...';
+    OHDAI.call(state.ai, { system: OHDPrompts.format.system, user: OHDPrompts.format.user(sample), schema: OHDPrompts.format.schema, name: 'layout' })
+      .then(function (answer) {
+        var modes = ['speakers', 'stamps', 'plain'];
+        file.options.mode = modes.indexOf(answer.mode) > -1 ? answer.mode : 'auto';
+        var speakers = Array.isArray(answer.speakers) ? answer.speakers : [];
+        file.options.speakers = speakers.map(function (s) { return String(s.label || '').replace(/:$/, '').trim(); }).filter(Boolean).join(', ');
+        speakers.forEach(function (s) { if (s.label && s.name) file.names[String(s.label).replace(/:$/, '').trim()] = String(s.name); });
+        parseFile(file);
+        say('Layout updated for ' + file.name + '.', answer.note || '', true);
+      }).catch(fail).then(renderFiles);
+  }
+
+  function rowTable(file, limit, editable) {
+    var rows = file.parsed.rows;
+    var table = el('table');
+    rows.slice(0, limit).forEach(function (row, i) {
+      var who = file.names[row.speaker] || row.speaker;
+      var words = el('td', {});
+      if (row.html) words.innerHTML = row.words.replace(/<(?!\/?(?:em|i|b|strong|br|u|span|a)\b)/gi, '&lt;');
+      else words.textContent = row.words;
+      var tr = el('tr', {}, el('td', { class: 'n', text: String(i) }), el('td', { class: 'who', text: who, title: who }), words, el('td', { class: 'when', text: row.timestamp }));
+      if (editable) tr.appendChild(tagCell(file, row));
+      table.appendChild(tr);
+    });
+    return table;
+  }
+
+  function fileCard(file) {
+    var card = el('div', { class: 'card' + (file.error ? ' failed' : '') });
+    var remove = el('button', { type: 'button', class: 'small danger', text: 'Remove', onclick: function () {
+      state.files = state.files.filter(function (f) { return f !== file; });
+      render();
+    } });
+
+    if (file.error || !file.parsed) {
+      card.appendChild(el('div', { class: 'card-head' }, el('div', { class: 'name' }, el('b', { text: file.name })), remove));
+      card.appendChild(el('ul', { class: 'notes' }, el('li', { text: file.error || 'Reading...' })));
+      return card;
+    }
+
+    var info = file.parsed.info;
+    var idInput = el('input', { type: 'text', value: file.id, spellcheck: 'false', onchange: function () {
+      var wanted = OHDParse.slug(idInput.value) || file.id;
+      file.id = '';
+      file.id = uniqueId(wanted);
+      idInput.value = file.id;
+    } });
+    card.appendChild(el('div', { class: 'card-head' },
+      el('div', { class: 'name' }, el('b', { text: file.name }),
+        el('small', { text: 'Will be saved as _data/transcripts/' + file.id + '.csv. The name must match the interview\'s objectid in your metadata.' })),
+      el('label', { class: 'id' }, 'objectid', idInput),
+      remove));
+
+    var kinds = { speakers: 'speaker labels', stamps: 'timestamp blocks', plain: 'plain paragraphs', captions: 'captions', csv: 'OHD transcript' };
+    var timed = file.parsed.rows.filter(function (row) { return row.timestamp; }).length;
+    card.appendChild(el('p', { class: 'facts', text: plural(file.parsed.rows.length, 'line') + ' · read as ' + kinds[info.mode] +
+      ' · ' + (timed ? plural(timed, 'timestamp') : 'no timestamps') + ' · ' + Math.round(info.chars / 5.5).toLocaleString() + ' words' }));
+    if (info.notes.length) {
+      card.appendChild(el.apply(null, ['ul', { class: 'notes' }].concat(info.notes.map(function (note) { return el('li', { text: note }); }))));
+    }
+
+    if (info.speakers.length) {
+      var speakers = el('div', { class: 'speakers' });
+      info.speakers.forEach(function (label) {
+        speakers.appendChild(el('label', {}, '"' + label + '" is' + (info.counts[label] ? ' (' + info.counts[label] + ' turns)' : ''),
+          el('input', { type: 'text', value: file.names[label] || '', placeholder: 'Full name (optional)', onchange: function (event) {
+            file.names[label] = event.target.value.trim();
+            if (file.open) renderFiles();
+          } })));
+      });
+      card.appendChild(speakers);
+    }
+
+    var details = el('details', { ontoggle: function () { file.open = details.open; if (details.open && !details.dataset.filled) fill(); } });
+    if (file.open) details.setAttribute('open', '');
+    details.appendChild(el('summary', { text: 'Check the result, or change how this file is read' }));
+    var body = el('div');
+    details.appendChild(body);
+    var fill = function () {
+      details.dataset.filled = '1';
+      if (file.source.kind !== 'captions' && file.source.kind !== 'csv') {
+        var mode = el('select', { onchange: function () { file.options.mode = mode.value; reparse(); } },
+          el('option', { value: 'auto', text: 'Work it out automatically' }),
+          el('option', { value: 'speakers', text: 'Turns start with a speaker label ("JS:", "Q:")' }),
+          el('option', { value: 'stamps', text: 'Blocks start with a time on its own line' }),
+          el('option', { value: 'plain', text: 'Plain paragraphs' }));
+        mode.value = file.options.mode;
+        var labels = el('input', { type: 'text', value: file.options.speakers, placeholder: 'For example: JS, MR, Interviewer', onchange: function () { file.options.speakers = labels.value; reparse(); } });
+        var ask = el('button', { type: 'button', text: 'Ask the AI to work out the layout', onclick: function () { askLayout(file, ask); } });
+        body.appendChild(el('div', { class: 'grid' }, el('label', {}, 'Layout', mode), el('label', {}, 'Speaker labels in this file (separate with commas)', labels)));
+        body.appendChild(el('div', { class: 'next-row' }, el('span', { class: 'grow', text: 'The AI is sent only a short sample, and answers with the pattern; your text is split by this page.' }), ask));
+      }
+      body.appendChild(el('div', { class: 'preview' }, rowTable(file, 60, false)));
+      if (file.parsed.rows.length > 60) body.appendChild(el('p', { class: 'hint', text: 'Showing the first 60 of ' + file.parsed.rows.length + ' lines.' }));
+      if (file.parsed.front.length) {
+        body.appendChild(el('details', {}, el('summary', { text: 'Left out: ' + plural(file.parsed.front.length, 'line') + ' before the first turn' }),
+          el('p', { class: 'hint', text: file.parsed.front.slice(0, 40).join(' / ') })));
+      }
+    };
+    var reparse = function () {
+      try { parseFile(file); file.candidates = null; } catch (error) { fail(error); }
+      renderFiles();
+    };
+    if (file.open) fill();
+    card.appendChild(details);
+    return card;
+  }
+
+  function renderFiles() {
+    var list = $('file-list');
+    list.textContent = '';
+    state.files.forEach(function (file) { list.appendChild(fileCard(file)); });
+    $('step-1-next').hidden = !readyFiles().length;
+  }
+
+  /* ---------- AI connection ---------- */
+
+  function saveSettings() {
+    var copy = Object.assign({}, state.ai);
+    if (!copy.remember) copy.key = '';
+    try { localStorage.setItem(SETTINGS_KEY, JSON.stringify({ ai: copy, target: state.target })); } catch (e) { /* private window */ }
+  }
+
+  function loadSettings() {
+    try {
+      var saved = JSON.parse(localStorage.getItem(SETTINGS_KEY) || 'null');
+      if (saved && saved.ai) Object.assign(state.ai, saved.ai);
+      if (saved && saved.target) state.target = saved.target;
+    } catch (e) { /* nothing saved */ }
+    if (!state.ai.base) applyPreset(state.ai.preset);
+  }
+
+  function applyPreset(name) {
+    var preset = OHDAI.presets[name] || OHDAI.presets.custom;
+    state.ai.preset = name;
+    state.ai.format = preset.format;
+    state.ai.base = preset.base;
+    state.ai.model = preset.model;
+    state.ai.noKey = !!preset.noKey;
+  }
+
+  function renderConnection() {
+    var preset = OHDAI.presets[state.ai.preset] || OHDAI.presets.custom;
+    $('ai-preset').value = state.ai.preset;
+    $('ai-key').value = state.ai.key;
+    $('ai-key').placeholder = preset.noKey ? 'Not needed' : 'Paste your key';
+    $('ai-model').value = state.ai.model;
+    $('ai-base').value = state.ai.base;
+    $('ai-format').value = state.ai.format;
+    $('ai-chunk').value = String(state.ai.chunk);
+    $('ai-remember').checked = !!state.ai.remember;
+    var link = $('ai-key-link');
+    link.hidden = !preset.keyUrl;
+    if (preset.keyUrl) link.href = preset.keyUrl;
+    var host = state.ai.base;
+    try { host = new URL(state.ai.base).host; } catch (e) { /* not an address yet */ }
+    var local = /^(localhost|127\.0\.0\.1)(:|$)/.test(host);
+    $('ai-notice').textContent = local
+      ? 'The text of your transcripts will be sent to a model running on this computer (' + host + '). It does not leave this machine.'
+      : 'In steps 2 and 4 the text of your transcripts is sent to ' + (host || 'the service you choose') + '. Check that this is allowed for your interviews (restrictions, consent, sensitive content) before you continue. Using the service may cost money on your account.';
+    estimate();
+  }
+
+  function connectionReady() {
+    if (!state.ai.model) { say('Choose a model first.', 'In step 2, enter your key, press "Load models" and pick one.'); go(2); return false; }
+    if (!state.ai.key && !state.ai.noKey) { say('Enter an API key first.', 'In step 2, under "AI connection".'); go(2); return false; }
+    return true;
+  }
+
+  function estimate() {
+    var chars = readyFiles().reduce(function (n, file) { return n + file.parsed.info.chars; }, 0);
+    var tokens = Math.round(chars / 3.6 / 1000) * 1000;
+    $('estimate').textContent = chars
+      ? plural(readyFiles().length, 'interview') + ', about ' + tokens.toLocaleString() + ' tokens of text. Finding topics reads it once and tagging reads it once more, so expect roughly ' +
+        (tokens * 2.3).toLocaleString(undefined, { maximumFractionDigits: 0 }) + ' input tokens in all. Your service\'s price list says what that costs.'
+      : '';
+  }
+
+  /* ---------- text for the model ---------- */
+
+  function numberedLine(file, row, i) {
+    var who = file.names[row.speaker] || row.speaker;
+    var text = row.html ? row.words.replace(/<[^>]+>/g, '').replace(/&#(\d+);/g, function (m, code) { return String.fromCharCode(code); }).replace(/&amp;/g, '&') : row.words;
+    return '[' + i + '] ' + (who ? who + ': ' : '') + text;
+  }
+
+  // the interview as numbered lines, in parts no longer than the chosen size
+  function parts(file, overlap) {
+    var size = state.ai.chunk, out = [], current = [], length = 0;
+    file.parsed.rows.forEach(function (row, i) {
+      var line = numberedLine(file, row, i);
+      if (length + line.length > size && current.length) {
+        out.push(current);
+        current = overlap ? current.slice(-overlap) : [];
+        length = current.reduce(function (n, entry) { return n + entry.text.length; }, 0);
+      }
+      current.push({ i: i, text: line });
+      length += line.length + 1;
+    });
+    if (current.length) out.push(current);
+    return out.map(function (part) {
+      return { first: part[0].i, last: part[part.length - 1].i, text: part.map(function (entry) { return entry.text; }).join('\n') };
+    });
+  }
+
+  /* ---------- progress ---------- */
+
+  function Progress(box, total) {
+    box.hidden = false;
+    box.textContent = '';
+    var fill = el('span');
+    var label = el('div');
+    var log = el('ul');
+    box.appendChild(el('div', { class: 'bar' }, fill));
+    box.appendChild(label);
+    box.appendChild(log);
+    var done = 0;
+    return {
+      now: function (text) { label.textContent = text; },
+      tick: function () { done++; fill.style.width = Math.round((done / total) * 100) + '%'; },
+      note: function (text, bad) { log.appendChild(el('li', { class: bad ? 'bad' : '', text: text })); }
+    };
+  }
+
+  // run jobs one after another; a failed job is noted and the rest carry on
+  function inTurn(items, work) {
+    var failed = 0;
+    return items.reduce(function (chain, item) {
+      return chain.then(function () { return work(item); }).catch(function (error) { failed++; return work.failed(item, error); });
+    }, Promise.resolve()).then(function () { return failed; });
+  }
+
+  function setBusy(on) {
+    busy = on;
+    ['discover', 'tag-all'].forEach(function (id) { $(id).disabled = on; });
+  }
+
+  /* ---------- step 2: find topics ---------- */
+
+  function discoverOne(file, progress) {
+    var chunks = parts(file, 0);
+    var found = { summary: '', interviewee: '', interviewer: '', topics: [] };
+    return chunks.reduce(function (chain, chunk, n) {
+      return chain.then(function () {
+        progress.now('Reading ' + file.name + (chunks.length > 1 ? ' (part ' + (n + 1) + ' of ' + chunks.length + ')' : '') + '...');
+        return OHDAI.call(state.ai, {
+          system: OHDPrompts.discover.system,
+          user: OHDPrompts.discover.user({ id: file.id }, chunk.text),
+          schema: OHDPrompts.discover.schema,
+          name: 'interview_topics'
+        });
+      }).then(function (answer) {
+        if (!found.summary && answer.summary) found.summary = String(answer.summary);
+        if (!found.interviewee && answer.interviewee) found.interviewee = String(answer.interviewee);
+        if (!found.interviewer && answer.interviewer) found.interviewer = String(answer.interviewer);
+        (Array.isArray(answer.topics) ? answer.topics : []).forEach(function (topic) {
+          if (!topic || !topic.name) return;
+          var lines = 0;
+          (Array.isArray(topic.ranges) ? topic.ranges : []).forEach(function (range) {
+            var a = parseInt(range[0], 10), b = parseInt(range[range.length - 1], 10);
+            if (!isNaN(a) && !isNaN(b) && b >= a) lines += Math.min(b, chunk.last) - Math.max(a, chunk.first) + 1;
+          });
+          var same = found.topics.filter(function (t) { return t.name.toLowerCase() === String(topic.name).toLowerCase(); })[0];
+          if (same) same.lines += Math.max(0, lines);
+          else found.topics.push({ name: String(topic.name), description: String(topic.description || ''), lines: Math.max(0, lines) });
+        });
+      });
+    }, Promise.resolve()).then(function () {
+      file.candidates = found.topics;
+      file.meta = { summary: found.summary, interviewee: found.interviewee, interviewer: found.interviewer };
+    });
+  }
+
+  function consolidate(keep) {
+    var listing = readyFiles().filter(function (file) { return file.candidates && file.candidates.length; }).map(function (file) {
+      return 'Interview ' + file.id + (file.meta.summary ? ' - ' + file.meta.summary : '') + '\n' +
+        file.candidates.map(function (t) { return '- ' + t.name + ' (' + t.lines + ' lines): ' + t.description; }).join('\n');
+    }).join('\n\n');
+    if (!listing) return Promise.reject(new Error('No topics were found in any interview, so there is nothing to combine.'));
+    return OHDAI.call(state.ai, {
+      system: OHDPrompts.consolidate.system,
+      user: OHDPrompts.consolidate.user(listing, state.target, keep),
+      schema: OHDPrompts.consolidate.schema,
+      name: 'collection_topics'
+    }).then(function (answer) {
+      var topics = [], seen = {};
+      (keep || []).concat(Array.isArray(answer.topics) ? answer.topics : []).forEach(function (topic) {
+        var tag = cleanTag(topic.tag || '');
+        if (!tag || seen[tagSlug(tag)] || topics.length >= MAX_TOPICS) return;
+        seen[tagSlug(tag)] = true;
+        topics.push({ tag: tag, description: String(topic.description || '').trim(), guidance: String(topic.guidance || '').trim(),
+          merged: Array.isArray(topic.merged) ? topic.merged.map(String) : [] });
+      });
+      if (!topics.length) throw new Error('The model returned no usable topics. Try again, or try another model.');
+      state.topics = topics;
+    });
+  }
+
+  function discover() {
+    say('');
+    if (busy || !connectionReady()) return;
+    var files = readyFiles();
+    if (!files.length) { say('Add at least one transcript first.'); go(1); return; }
+    var todo = files.filter(function (file) { return !file.candidates; });
+    var keep = state.topics.filter(function (topic) { return topic.kept; });
+    var progress = Progress($('discover-progress'), todo.length + 1);
+    setBusy(true);
+    var work = function (file) {
+      return discoverOne(file, progress).then(function () {
+        progress.tick();
+        progress.note(file.name + ': ' + plural(file.candidates.length, 'topic'));
+      });
+    };
+    work.failed = function (file, error) {
+      progress.tick();
+      progress.note(file.name + ': ' + (error.message || error) + (error.detail ? ' ' + error.detail : ''), true);
+    };
+    inTurn(todo, work).then(function (failed) {
+      if (failed === todo.length && todo.length) throw new Error('None of the interviews could be read by the model. The first problem is listed below.');
+      progress.now('Combining into one list of about ' + state.target + ' topics...');
+      return consolidate(keep).then(function () {
+        progress.tick();
+        progress.now('Done.');
+        setBusy(false);
+        say(plural(state.topics.length, 'topic') + ' proposed. Review them before tagging.' + (failed ? ' ' + plural(failed, 'interview') + ' could not be read; run this step again to retry them.' : ''), '', true);
+        go(3);
+      });
+    }).catch(function (error) { setBusy(false); progress.now('Stopped.'); fail(error); });
+  }
+
+  function loadFilters(file) {
+    file.text().then(function (text) {
+      var records = OHDParse.parseCsv(text);
+      var header = (records.shift() || []).map(function (h) { return h.trim().toLowerCase(); });
+      var tagAt = header.indexOf('tag'), descAt = header.indexOf('description');
+      if (tagAt < 0) throw new Error('That file has no "tag" column, so it is not a filters.csv.');
+      state.topics = records.map(function (record) {
+        return { tag: (record[tagAt] || '').trim(), description: descAt < 0 ? '' : (record[descAt] || '').trim(), guidance: '', merged: [], kept: true };
+      }).filter(function (topic) { return topic.tag; }).slice(0, MAX_TOPICS);
+      say(plural(state.topics.length, 'topic') + ' loaded from ' + file.name + '.',
+        'Review them in step 3 and go straight to tagging, or press "Find topics" to have the model add others around them.', true);
+      render();
+    }).catch(fail);
+  }
+
+  /* ---------- step 3: review topics ---------- */
+
+  function renderTopics() {
+    var list = $('topic-list');
+    list.textContent = '';
+    state.topics.forEach(function (topic, i) {
+      var tag = el('input', { type: 'text', value: topic.tag, 'aria-label': 'Topic label', placeholder: 'label', onchange: function () {
+        var cleaned = topic.kept ? tag.value.trim() : cleanTag(tag.value);
+        var clash = state.topics.some(function (other) { return other !== topic && tagSlug(other.tag) === tagSlug(cleaned); });
+        if (!cleaned || clash) { say(clash ? 'Another topic already has that label.' : 'A topic needs a label.'); tag.value = topic.tag; return; }
+        renameTag(topic.tag, cleaned);
+        topic.tag = cleaned;
+        tag.value = cleaned;
+      } });
+      var description = el('input', { type: 'text', class: 'description', value: topic.description, 'aria-label': 'Description shown to readers', placeholder: 'Description shown to readers',
+        onchange: function () { topic.description = description.value.trim(); } });
+      var guidance = el('textarea', { rows: '2', 'aria-label': 'Note for tagging: what belongs under this topic', placeholder: 'Note for tagging: what belongs under this topic, and what does not (not shown on the site)',
+        onchange: function () { topic.guidance = guidance.value.trim(); } });
+      guidance.value = topic.guidance || '';
+      var move = function (by) {
+        var to = i + by;
+        if (to < 0 || to >= state.topics.length) return;
+        state.topics.splice(to, 0, state.topics.splice(i, 1)[0]);
+        renderTopics();
+      };
+      var row = el('div', { class: 'topic' },
+        el('span', { class: 'swatch', style: 'background:' + PALETTE[i % PALETTE.length] }),
+        tag, description,
+        el('div', { class: 'tools' },
+          el('button', { type: 'button', class: 'small', 'aria-label': 'Move up', text: '↑', disabled: i === 0, onclick: function () { move(-1); } }),
+          el('button', { type: 'button', class: 'small', 'aria-label': 'Move down', text: '↓', disabled: i === state.topics.length - 1, onclick: function () { move(1); } }),
+          el('button', { type: 'button', class: 'small danger', text: 'Delete', onclick: function () {
+            renameTag(topic.tag, null);
+            state.topics.splice(i, 1);
+            renderTopics();
+          } })),
+        guidance);
+      if (topic.merged && topic.merged.length) row.appendChild(el('p', { class: 'from', text: 'Combines: ' + topic.merged.join(', ') }));
+      list.appendChild(row);
+    });
+    if (!state.topics.length) list.appendChild(el('p', { class: 'hint', text: 'No topics yet. Find them in step 2, load a filters.csv there, or add your own here.' }));
+    $('topic-count').textContent = plural(state.topics.length, 'topic') + ' of at most ' + MAX_TOPICS;
+    $('topic-add').disabled = state.topics.length >= MAX_TOPICS;
+  }
+
+  // keep tags already on rows in step when a topic is renamed or deleted
+  function renameTag(from, to) {
+    state.files.forEach(function (file) {
+      if (!file.parsed) return;
+      file.parsed.rows.forEach(function (row) {
+        if (!row.tags) return;
+        var tags = row.tags.split(';').map(function (t) { return t.trim(); }).filter(Boolean);
+        var changed = false;
+        tags = tags.map(function (t) { if (tagSlug(t) === tagSlug(from)) { changed = true; return to; } return t; }).filter(Boolean);
+        if (changed) row.tags = tags.join(';');
+      });
+    });
+  }
+
+  /* ---------- step 4: tag ---------- */
+
+  function rowTags(row) {
+    return row.tags ? row.tags.split(';').map(function (t) { return t.trim(); }).filter(Boolean) : [];
+  }
+
+  function setRowTags(row, slugs) {
+    // written in the order of the topic list
+    row.tags = state.topics.filter(function (topic) { return slugs[tagSlug(topic.tag)]; }).map(function (topic) { return topic.tag; }).join(';');
+  }
+
+  /** The one place a model's answer changes a transcript: tags, by line number. */
+  function applyRanges(file, ranges, first, last, sets) {
+    var known = {};
+    state.topics.forEach(function (topic) { known[tagSlug(topic.tag)] = true; });
+    var applied = 0;
+    (Array.isArray(ranges) ? ranges : []).forEach(function (range) {
+      var slug = tagSlug(String(range.tag || ''));
+      var a = parseInt(range.start, 10), b = parseInt(range.end, 10);
+      if (!known[slug] || isNaN(a) || isNaN(b) || b < a) return;
+      a = Math.max(a, first);
+      b = Math.min(b, last);
+      for (var i = a; i <= b; i++) { sets[i][slug] = true; applied++; }
+    });
+    return applied;
+  }
+
+  function tagOne(file, progress, keepExisting) {
+    var known = {};
+    state.topics.forEach(function (topic) { known[tagSlug(topic.tag)] = true; });
+    var sets = file.parsed.rows.map(function (row) {
+      var set = {};
+      if (keepExisting) rowTags(row).forEach(function (tag) { if (known[tagSlug(tag)]) set[tagSlug(tag)] = true; });
+      return set;
+    });
+    var chunks = parts(file, 4);
+    return chunks.reduce(function (chain, chunk, n) {
+      return chain.then(function () {
+        progress.now('Tagging ' + file.name + (chunks.length > 1 ? ' (part ' + (n + 1) + ' of ' + chunks.length + ')' : '') + '...');
+        return OHDAI.call(state.ai, {
+          system: OHDPrompts.tag.system,
+          user: OHDPrompts.tag.user({ id: file.id }, chunk.text, state.topics),
+          schema: OHDPrompts.tag.schema,
+          name: 'tagged_passages'
+        });
+      }).then(function (answer) { applyRanges(file, answer.ranges, chunk.first, chunk.last, sets); });
+    }, Promise.resolve()).then(function () {
+      file.parsed.rows.forEach(function (row, i) { setRowTags(row, sets[i]); });
+      file.tagged = true;
+    });
+  }
+
+  function tagAll() {
+    say('');
+    if (busy || !connectionReady()) return;
+    if (!state.topics.length) { say('There are no topics to tag with yet.'); go(3); return; }
+    var files = readyFiles();
+    var keep = $('keep-tags').checked;
+    var progress = Progress($('tag-progress'), files.length);
+    setBusy(true);
+    var work = function (file) {
+      return tagOne(file, progress, keep).then(function () {
+        progress.tick();
+        var tagged = file.parsed.rows.filter(function (row) { return row.tags; }).length;
+        progress.note(file.name + ': ' + tagged + ' of ' + plural(file.parsed.rows.length, 'line') + ' tagged');
+        renderTagged();
+      });
+    };
+    work.failed = function (file, error) {
+      progress.tick();
+      progress.note(file.name + ': ' + (error.message || error) + (error.detail ? ' ' + error.detail : ''), true);
+    };
+    inTurn(files, work).then(function (failed) {
+      setBusy(false);
+      progress.now(failed ? 'Finished, with ' + plural(failed, 'interview') + ' not tagged. Press "Tag all interviews" to try again.' : 'Done. Look over the results below, then export.');
+      renderTagged();
+    });
+  }
+
+  function topicIndex() {
+    var index = {};
+    state.topics.forEach(function (topic, i) { index[tagSlug(topic.tag)] = i; });
+    return index;
+  }
+
+  function tagCell(file, row) {
+    var cell = el('td', { class: 'tags' });
+    var index = topicIndex();
+    var fill = function () {
+      cell.textContent = '';
+      var have = {};
+      rowTags(row).forEach(function (tag) {
+        var slug = tagSlug(tag);
+        have[slug] = true;
+        cell.appendChild(el('span', { class: 'chip' }, el('i', { style: 'background:' + (index[slug] === undefined ? '#999' : PALETTE[index[slug] % PALETTE.length]) }), tag,
+          el('button', { type: 'button', 'aria-label': 'Remove ' + tag, text: '×', onclick: function () {
+            delete have[slug];
+            setRowTags(row, have);
+            fill();
+            drawStrips();
+          } })));
+      });
+      var add = el('select', { class: 'add-tag', 'aria-label': 'Add a topic to this line', onchange: function () {
+        if (!add.value) return;
+        have[add.value] = true;
+        setRowTags(row, have);
+        fill();
+        drawStrips();
+      } }, el('option', { value: '', text: '+' }));
+      state.topics.forEach(function (topic) { if (!have[tagSlug(topic.tag)]) add.appendChild(el('option', { value: tagSlug(topic.tag), text: topic.tag })); });
+      cell.appendChild(add);
+    };
+    fill();
+    return cell;
+  }
+
+  function drawStrip(canvas, file) {
+    var width = canvas.clientWidth, height = canvas.clientHeight;
+    if (!width) return;
+    var ratio = window.devicePixelRatio || 1;
+    canvas.width = Math.round(width * ratio);
+    canvas.height = Math.round(height * ratio);
+    var ctx = canvas.getContext('2d');
+    ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
+    ctx.fillStyle = getComputedStyle(document.documentElement).getPropertyValue('--strip').trim() || '#e6e9ed';
+    ctx.fillRect(0, 0, width, height);
+    var rows = file.parsed.rows, n = rows.length || 1, index = topicIndex();
+    var lineWidth = Math.max(1, width / n);
+    rows.forEach(function (row, i) {
+      var tags = rowTags(row).filter(function (tag) { return index[tagSlug(tag)] !== undefined; });
+      var band = height / (tags.length || 1);
+      tags.forEach(function (tag, k) {
+        ctx.fillStyle = PALETTE[index[tagSlug(tag)] % PALETTE.length];
+        ctx.fillRect(Math.min((i / n) * width, width - lineWidth), k * band, lineWidth, band);
+      });
+    });
+  }
+
+  function drawStrips() {
+    Array.prototype.forEach.call(document.querySelectorAll('canvas.strip'), function (canvas) {
+      var file = state.files.filter(function (f) { return String(f.uid) === canvas.dataset.uid; })[0];
+      if (file) drawStrip(canvas, file);
+    });
+  }
+
+  function renderTagged() {
+    var list = $('tagged-list');
+    list.textContent = '';
+    var index = topicIndex();
+    var any = false;
+    readyFiles().forEach(function (file) {
+      var rows = file.parsed.rows;
+      var tagged = rows.filter(function (row) { return row.tags; }).length;
+      if (tagged) any = true;
+      var counts = {};
+      rows.forEach(function (row) { rowTags(row).forEach(function (tag) { counts[tagSlug(tag)] = (counts[tagSlug(tag)] || 0) + 1; }); });
+      var legend = el('div', { class: 'legend' });
+      state.topics.forEach(function (topic) {
+        var count = counts[tagSlug(topic.tag)];
+        if (count) legend.appendChild(el('span', { class: 'chip' }, el('i', { style: 'background:' + PALETTE[index[tagSlug(topic.tag)] % PALETTE.length] }), topic.tag + ' ' + count));
+      });
+      var details = el('details', { ontoggle: function () {
+        if (!details.open || details.dataset.filled) return;
+        details.dataset.filled = '1';
+        details.appendChild(el('div', { class: 'preview' }, rowTable(file, 4000, true)));
+      } }, el('summary', { text: 'See and correct the tags line by line' }));
+      list.appendChild(el('div', { class: 'card' },
+        el('div', { class: 'card-head' }, el('div', { class: 'name' }, el('b', { text: file.id }),
+          el('small', { text: tagged ? tagged + ' of ' + plural(rows.length, 'line') + ' tagged (' + Math.round((tagged / rows.length) * 100) + '%)' : 'Not tagged yet' }))),
+        el('canvas', { class: 'strip', 'data-uid': String(file.uid), 'aria-hidden': 'true' }),
+        legend, details));
+    });
+    $('export-panel').hidden = !readyFiles().length;
+    $('export-site').hidden = !state.site;
+    $('keep-tags').closest('label').hidden = !readyFiles().some(function (file) { return file.source && file.source.kind === 'csv'; });
+    drawStrips();
+    return any;
+  }
+
+  /* ---------- export ---------- */
+
+  function exportFiles(withTopics) {
+    var files = readyFiles().map(function (file) {
+      return { name: '_data/transcripts/' + file.id + '.csv', text: OHDParse.toCsv(file.parsed.rows, file.names) };
+    });
+    if (withTopics && state.topics.length) {
+      files.push({ name: '_data/filters.csv', text: OHDParse.recordsToCsv([['tag', 'description']].concat(state.topics.map(function (t) { return [t.tag, t.description]; }))) });
+    }
+    var metadata = [['objectid', 'title', 'interviewee', 'interviewer', 'date', 'description', 'subject', 'location', 'display_template', 'object_location']];
+    readyFiles().forEach(function (file) {
+      var person = file.meta.interviewee || '';
+      var present = {};
+      file.parsed.rows.forEach(function (row) { rowTags(row).forEach(function (tag) { present[tag] = true; }); });
+      metadata.push([file.id, person ? 'Interview with ' + person : file.name.replace(/\.[^.]+$/, ''), person, file.meta.interviewer || '', '',
+        file.meta.summary || '', Object.keys(present).join('; '), '', 'transcript', '']);
+    });
+    files.push({ name: 'metadata-starter.csv', text: OHDParse.recordsToCsv(metadata) });
+    files.push({ name: 'READ-ME-FIRST.txt', text: [
+      'Files from OHD Transcript Prep',
+      '',
+      '1. Copy the files in _data/transcripts/ into your site\'s _data/transcripts/ folder.',
+      withTopics ? '2. Copy _data/filters.csv into your site\'s _data/ folder (it replaces the list of topics).' : '2. (No topics were exported.)',
+      '3. metadata-starter.csv has one row per interview. Copy its rows into your site\'s metadata CSV,',
+      '   fill in the blanks (date, location, a link to the audio or video in object_location), and check',
+      '   the names and descriptions, which were drafted by an AI model.',
+      '',
+      'Each transcript file is named after the interview\'s objectid. The name must match the objectid',
+      'in your metadata for the transcript to appear on that interview\'s page.',
+      ''
+    ].join('\n') });
+    return files;
+  }
+
+  function saveToSite(overwrite) {
+    var files = exportFiles(true).filter(function (file) { return file.name.indexOf('_data/') === 0; })
+      .map(function (file) { return { path: file.name, text: file.text }; });
+    fetch('/api/save', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-OHD-Prep': '1' }, body: JSON.stringify({ files: files, overwrite: !!overwrite }) })
+      .then(function (response) { return response.json().then(function (data) { return { status: response.status, data: data }; }); })
+      .then(function (result) {
+        if (result.status === 409) {
+          var existing = result.data.existing || [];
+          if (window.confirm('These files already exist and will be replaced:\n\n' + existing.join('\n') + '\n\nReplace them?')) saveToSite(true);
+          return;
+        }
+        if (result.status !== 200) throw new Error(result.data.error || 'The files could not be saved.');
+        say(plural(result.data.saved.length, 'file') + ' saved into ' + result.data.site + '/_data.', 'Rebuild or reload your site to see them.', true);
+      }).catch(fail);
+  }
+
+  /* ---------- project file ---------- */
+
+  function saveProject() {
+    var project = { app: 'ohd-transcript-prep', version: 1, topics: state.topics, target: state.target, files: state.files.filter(ready) };
+    download('transcript-prep-project.json', new Blob([JSON.stringify(project)], { type: 'application/json' }));
+  }
+
+  function openProject(file) {
+    file.text().then(function (text) {
+      var project = JSON.parse(text);
+      if (project.app !== 'ohd-transcript-prep') throw new Error('That is not a Transcript Prep project file.');
+      state.topics = project.topics || [];
+      state.target = project.target || state.target;
+      state.files = (project.files || []).map(function (f) { f.uid = ++uid; return f; });
+      say('Project opened.', '', true);
+      render();
+    }).catch(fail);
+  }
+
+  /* ---------- steps ---------- */
+
+  function go(step) {
+    state.step = step;
+    render();
+    window.scrollTo(0, 0);
+  }
+
+  function render() {
+    [1, 2, 3, 4].forEach(function (n) { $('step-' + n).hidden = n !== state.step; });
+    var done = { 1: readyFiles().length > 0, 2: state.topics.length > 0, 3: state.topics.length > 0, 4: readyFiles().some(function (f) { return f.tagged; }) };
+    Array.prototype.forEach.call(document.querySelectorAll('.steps button'), function (button) {
+      var n = parseInt(button.dataset.step, 10);
+      if (n === state.step) button.setAttribute('aria-current', 'step'); else button.removeAttribute('aria-current');
+      button.classList.toggle('done', !!done[n] && n !== state.step);
+    });
+    $('target').value = state.target;
+    $('target-out').textContent = state.target;
+    if (state.step === 1) renderFiles();
+    if (state.step === 2) renderConnection();
+    if (state.step === 3) renderTopics();
+    if (state.step === 4) renderTagged();
+  }
+
+  function start() {
+    loadSettings();
+    var presets = $('ai-preset');
+    Object.keys(OHDAI.presets).forEach(function (name) { presets.appendChild(el('option', { value: name, text: OHDAI.presets[name].label })); });
+
+    Array.prototype.forEach.call(document.querySelectorAll('[data-step]'), function (button) {
+      button.addEventListener('click', function () { say(''); go(parseInt(button.dataset.step, 10)); });
+    });
+    Array.prototype.forEach.call(document.querySelectorAll('[data-go]'), function (button) {
+      button.addEventListener('click', function () { say(''); go(parseInt(button.dataset.go, 10)); });
+    });
+
+    $('files').addEventListener('change', function (event) { addFiles(event.target.files); event.target.value = ''; });
+    var drop = $('drop');
+    ['dragenter', 'dragover'].forEach(function (name) { drop.addEventListener(name, function (event) { event.preventDefault(); drop.classList.add('over'); }); });
+    ['dragleave', 'drop'].forEach(function (name) { drop.addEventListener(name, function (event) { event.preventDefault(); drop.classList.remove('over'); }); });
+    drop.addEventListener('drop', function (event) { if (event.dataTransfer && event.dataTransfer.files.length) addFiles(event.dataTransfer.files); });
+
+    presets.addEventListener('change', function () { applyPreset(presets.value); $('ai-models').textContent = ''; saveSettings(); renderConnection(); });
+    var bind = function (id, key, convert) {
+      $(id).addEventListener('change', function (event) {
+        state.ai[key] = convert ? convert(event.target) : event.target.value.trim();
+        saveSettings();
+        renderConnection();
+      });
+    };
+    bind('ai-key', 'key');
+    bind('ai-model', 'model');
+    bind('ai-base', 'base');
+    bind('ai-format', 'format');
+    bind('ai-chunk', 'chunk', function (input) { return parseInt(input.value, 10); });
+    bind('ai-remember', 'remember', function (input) { return input.checked; });
+    $('ai-load').addEventListener('click', function () {
+      say('');
+      var button = $('ai-load');
+      button.disabled = true;
+      OHDAI.listModels(state.ai).then(function (models) {
+        var list = $('ai-models');
+        list.textContent = '';
+        models.sort().forEach(function (model) { list.appendChild(el('option', { value: model })); });
+        say(plural(models.length, 'model') + ' available.', 'Click in the Model box to choose one.', true);
+        $('ai-model').focus();
+      }).catch(fail).then(function () { button.disabled = false; });
+    });
+
+    $('target').addEventListener('input', function (event) { state.target = parseInt(event.target.value, 10); $('target-out').textContent = state.target; saveSettings(); });
+    $('discover').addEventListener('click', discover);
+    $('filters-file').addEventListener('change', function (event) { if (event.target.files[0]) loadFilters(event.target.files[0]); event.target.value = ''; });
+    $('topic-add').addEventListener('click', function () {
+      if (state.topics.length >= MAX_TOPICS) return;
+      var n = state.topics.length + 1, tag = 'topic ' + n;
+      while (state.topics.some(function (t) { return tagSlug(t.tag) === tagSlug(tag); })) tag = 'topic ' + ++n;
+      state.topics.push({ tag: tag, description: '', guidance: '', merged: [] });
+      renderTopics();
+      var inputs = document.querySelectorAll('#topic-list .topic input[type="text"]');
+      if (inputs.length) { inputs[inputs.length - 2].focus(); inputs[inputs.length - 2].select(); }
+    });
+    $('tag-all').addEventListener('click', tagAll);
+    $('export-plain').addEventListener('click', function () { download('ohd-transcripts.zip', OHDRead.zip(exportFiles(false))); });
+    $('export-zip').addEventListener('click', function () { download('ohd-transcripts.zip', OHDRead.zip(exportFiles(true))); });
+    $('export-site').addEventListener('click', function () { saveToSite(false); });
+    $('project-save').addEventListener('click', saveProject);
+    $('project-open').addEventListener('click', function () { $('project-file').click(); });
+    $('project-file').addEventListener('change', function (event) { if (event.target.files[0]) openProject(event.target.files[0]); event.target.value = ''; });
+
+    window.addEventListener('resize', drawStrips);
+    window.addEventListener('beforeunload', function (event) { if (state.files.length) { event.preventDefault(); event.returnValue = ''; } });
+
+    OHDAI.findRelay().then(function (info) { state.site = info; render(); });
+    render();
+  }
+
+  // for tests
+  window.OHDApp = { state: state, addFiles: addFiles, exportFiles: exportFiles, applyRanges: applyRanges, render: render, go: go };
+  start();
+})();
