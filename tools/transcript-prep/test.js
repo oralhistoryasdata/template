@@ -48,12 +48,45 @@ assert.deepStrictEqual(located.rows.a.map(function (terms) { return terms.map(fu
 assert.deepStrictEqual([located.counts.get(liquor).passages, located.counts.get(liquor).interviews], [2, 1]);
 assert.deepStrictEqual(located.rows.b[0].map(function (t) { return t.label; }).sort(), ['Bacon', 'Beer']);
 
-// names gathered across interviews
-var names = C.gather([
-  { id: 'a', mentions: [{ name: 'Axel Anderson', kind: 'person', lines: [1, 2] }, { name: 'bovill', kind: 'place', lines: [3] }] },
-  { id: 'b', mentions: [{ name: 'axel anderson', kind: 'person', lines: [4] }, { name: 'Bovill', kind: 'place', lines: [1] }, { name: 'Bovill', kind: 'place', lines: [2] }] }
-]);
-assert.deepStrictEqual(names.map(function (n) { return [n.name, n.kind, n.lines, n.interviews]; }), [['Axel Anderson', 'person', 3, 2], ['Bovill', 'place', 3, 2]]);
+// what the readings nominated, checked against the transcripts
+var files = [
+  { id: 'a', lines: ['We went water witching with a forked stick.', 'Mother baked bread.', 'The Milwaukee Road came through Avery.'],
+    nominated: [{ name: 'water witching', kind: 'practice', says: 'Finding a well with a forked stick.', lines: [0] },
+      { name: 'mother', kind: 'thing', says: 'Baked.', lines: [1] }, { name: 'work-life balance', kind: 'thing', says: 'x', lines: [1] },
+      { name: 'Milwaukee Road', kind: 'organization', says: 'Came through.', lines: [2] }, { name: 'Avery', kind: 'place', says: 'A town.', lines: [2] }] },
+  { id: 'b', lines: ['Dad did the Water Witching.', 'Avery had wooden sidewalks.'],
+    nominated: [{ name: 'Water witching [practice]', kind: 'practice', says: 'Her father did it.', lines: [0] }, { name: 'avery', kind: 'place', says: '', lines: [1] },
+      { name: 'wooden sidewalks', kind: 'thing', says: 'In Avery.', lines: [1] }, { name: 'baking bread', kind: 'practice', says: '', lines: [0] }] }
+];
+var found = C.candidates(files);
+assert.deepStrictEqual(found.map(function (c) { return [c.name, c.kind, c.nominated, c.found.lines, c.found.interviews, c.dropped]; }), [
+  ['water witching', 'practice', 2, 2, 2, ''], ['mother', 'thing', 1, 1, 1, 'everyday'], ['work-life balance', 'thing', 1, 0, 0, 'not in the transcripts'],
+  ['Milwaukee Road', 'organization', 1, 1, 1, ''], ['Avery', 'place', 2, 2, 2, ''], ['wooden sidewalks', 'thing', 1, 1, 1, ''], ['baking bread', 'practice', 1, 0, 0, 'not in the transcripts']]);
+assert.strictEqual(found[0].says.length, 2);
+assert.strictEqual(C.everyday('going to school'), true);
+assert.strictEqual(C.everyday('box suppers'), false);
+
+// filing a lot under the headings: names come from the numbers, never from what the model typed
+var lot = found.filter(function (c) { return !c.dropped; }).map(function (c, i) { c.n = i + 1; return c; });   // 1 water witching, 2 Milwaukee Road, 3 Avery, 4 wooden sidewalks
+var index = [];
+var decisions = C.fileLot({
+  entries: [
+    { category: 1, label: 'Water witching [practice]', items: [1, 1, 99], note: 'Finding a well; with a stick.' },
+    { category: 1, label: 'Home', items: [4], note: '' },                 // an everyday heading: the thing names the entry
+    { category: 1, label: 'Avery', items: [3], note: '' },                // a place goes under Places whatever the model said
+    { category: 7, label: 'Nowhere', items: [2], note: '' }               // no such category
+  ],
+  left_out: [{ item: 2, reason: 'everyday' }, { item: 4, reason: 'too vague' }]
+}, lot, [{ name: 'Town and country' }, { name: 'Places' }], index, 'Places');
+assert.deepStrictEqual(index.map(function (c) { return [c.tag, c.terms.map(function (t) { return t.label; })]; }), [['Town and country', ['Water witching', 'wooden sidewalks']], ['Places', ['Avery']]]);
+assert.strictEqual(index[0].terms[0].definition, 'Finding a well, with a stick.');
+assert.deepStrictEqual(decisions.map(function (d) { return [d.name, d.decision, d.label, d.reason]; }), [
+  ['water witching', 'entry', 'Water witching', ''], ['wooden sidewalks', 'entry', 'wooden sidewalks', ''], ['Avery', 'entry', 'Avery', ''], ['Milwaukee Road', 'left out', '', 'everyday']]);
+// a later lot adds to an entry by its label
+var later = C.fileLot({ entries: [{ category: 1, label: 'water witching', items: [5], note: 'ignored' }], left_out: [] }, [{ n: 5, name: 'dowsing', kind: 'practice' }, { n: 6, name: 'x', kind: 'thing' }],
+  [{ name: 'Town and country' }, { name: 'Places' }], index, 'Places');
+assert.deepStrictEqual(index[0].terms[0].includes, ['dowsing']);
+assert.deepStrictEqual(later.map(function (d) { return [d.decision, d.label, d.reason]; }), [['under', 'Water witching', ''], ['left out', '', 'not placed by the model']]);
 
 // the time shown for an index section
 var rows = [{ timestamp: '' }, { timestamp: '[0:01:00]' }, { timestamp: '' }, { timestamp: '0:05:10' }];

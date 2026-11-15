@@ -253,3 +253,13 @@ label.inline select { width: auto; margin: 0; }
   .bar span::after, .steps button.working b::after { animation: none; }
   .steps button.working b::after { border-color: var(--accent); }
 }
+
+/* step 5: the portrait, and what was left out of the subject index */
+#portrait { width: 100%; font: inherit; line-height: 1.5; padding: .6rem .7rem; }
+.panel h3 { margin-top: 0; }
+details.panel > summary { cursor: pointer; font-weight: 600; }
+.left-out { list-style: none; padding: 0; margin: 0 0 1rem; }
+.left-out li { padding: .3rem 0; border-top: 1px solid var(--line, #ddd); }
+.left-out li button { margin-right: .5rem; }
+#subject-left-list h4, .found h4 { margin: 1rem 0 .3rem; font-size: 1rem; }
+.found p { margin: .2rem 0; }

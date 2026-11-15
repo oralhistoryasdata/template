@@ -127,6 +127,11 @@
       <h2>Review the topics</h2>
       <p>This list is yours to change. Rename, reword, delete, reorder or add topics until it describes the collection the way you would. The order sets each topic's color on the site.</p>
       <div id="topic-list"></div>
+      <details id="found-box" class="panel" hidden>
+        <summary id="found-count">What the model found in each interview</summary>
+        <p class="hint">The summary and topics the model wrote for each interview before the list above was made. The summaries also go into <code>metadata-starter.csv</code> as draft descriptions, and all of this is exported in the <code>_processing</code> folder.</p>
+        <div id="found-list"></div>
+      </details>
       <div class="next-row">
         <button type="button" id="topic-add">Add a topic</button>
         <span class="grow" id="topic-count"></span>
@@ -156,23 +161,33 @@
     <!-- 5 -->
     <section id="step-5" class="step" hidden>
       <h2>Subject index</h2>
-      <p>Topics are a few broad themes. A subject index is the other kind of finding aid: the specific people, places, organizations, events, tools and practices that come up, each gathered under the heading a reader would look for, like the index at the back of a book. On the site it becomes the Subject Index page and the "In this interview" list on each interview page. This step is optional.</p>
+      <p>Topics are a few broad themes, the same in many collections. A subject index is the other kind of finding aid: the places, organizations, events, objects and ways of doing things that belong to this collection and no other. It is a portrait of the time and place the speakers describe, not a list of everything they mention. On the site it becomes the Subject Index page and the "In this interview" list on each interview page. This step is optional.</p>
       <div class="panel">
-        <label class="inline">Leave out names that come up fewer than
-          <select id="subject-min"><option value="1">1 time (keep everything)</option><option value="2">2 times</option><option value="3">3 times</option><option value="5">5 times</option></select>
+        <h3>1. A portrait of the collection</h3>
+        <p>A few sentences on where, when and who. The model is given this with every request, so that it picks out what is particular to these interviews.</p>
+        <textarea id="portrait" rows="5" aria-describedby="portrait-note" placeholder="For example: Women who came of age in the logging and railroad towns of north Idaho between 1900 and 1940..."></textarea>
+        <p class="hint" id="portrait-note"></p>
+        <div class="next-row"><button type="button" id="portrait-draft">Draft a portrait</button></div>
+      </div>
+      <div class="panel">
+        <h3>2. Make the index</h3>
+        <p>The model reads each interview and puts forward every named place, and a limited number of other things: the organizations, events, objects, ways of doing things and local figures that belong to this time and place. Family members, everyday things and general themes are left out on purpose. A program checks that each name is used in the transcripts, and the model then files what remains under headings.</p>
+        <label class="inline">Other things from each interview, at most
+          <select id="subject-limit"><option value="10">10</option><option value="15">15</option><option value="20">20</option><option value="30">30</option></select>
         </label>
         <p class="hint" id="subject-estimate"></p>
         <div class="next-row">
           <label class="quiet-file">Start from an existing subject-map.csv <input type="file" id="subject-file" accept=".csv"></label>
-          <button type="button" id="subject-regroup" hidden>Group the names again</button>
-          <button type="button" class="primary" id="subject-find">Find subjects</button>
+          <button type="button" id="subject-reread" hidden>Read the interviews again</button>
+          <button type="button" id="subject-regroup" hidden>Assemble again</button>
+          <button type="button" class="primary" id="subject-find">Make the subject index</button>
         </div>
         <div id="subject-progress" class="progress" hidden></div>
       </div>
 
       <div id="subject-review" hidden>
         <h3>Review the subjects</h3>
-        <p>This list is yours to change. Each subject gathers every line that holds its name or any name under "Also includes", so the counts show what a reader will find. Rename, move, fold one into another, or delete; add the ones the model missed.</p>
+        <p>This list is yours to change. Each subject gathers every line that holds its name or any name under "Also includes", so the counts show what a reader will find. Rename, move, fold one into another, or delete; add the ones the model missed. Within a heading, what the most interviews share comes first.</p>
         <div class="subject-tools">
           <input type="search" id="subject-filter" placeholder="Filter subjects" aria-label="Filter subjects">
           <span class="grow" id="subject-count"></span>
@@ -180,6 +195,11 @@
         </div>
         <datalist id="subject-labels"></datalist>
         <div id="subject-list"></div>
+        <details id="subject-left" class="panel" hidden>
+          <summary id="subject-left-count">Left out</summary>
+          <p class="hint">What was nominated and did not make the index, with the reason. "Add" puts one back. The full list is exported in <code>_processing/subject-decisions.csv</code>.</p>
+          <div id="subject-left-list"></div>
+        </details>
       </div>
       <div class="next-row">
         <button type="button" class="primary" data-go="6">Next: export</button>

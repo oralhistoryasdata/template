@@ -8,8 +8,8 @@ A small tool for getting interviews into an Oral History as Data (OHD) site:
    10-20 of them.
 3. **Tag** each interview with those topics, line by line.
 
-4. Optionally, build a **subject index**: the specific people, places, organizations, events,
-   tools and practices that come up, gathered under the headings a reader would look for.
+4. Optionally, build a **subject index**: the places, organizations, events, objects and ways
+   of doing things that are particular to this collection, under headings named for it.
 5. **Export** the files.
 
 Along the way it can also draft an **index** for each interview (the "Index" tab on its page:
@@ -17,7 +17,8 @@ sections with a title, a description and the time each starts).
 
 The result is the set of files the site reads: `_data/transcripts/<objectid>.csv`,
 `_data/filters.csv` and, if asked for, `_data/indexes/<objectid>.csv` and
-`_data/subject-map.csv`.
+`_data/subject-map.csv`. Beside them it writes a `_processing/` folder: a record of what the AI
+model wrote and decided on the way (see "The record of the processing" below).
 
 ## Use it
 
@@ -82,15 +83,36 @@ They are two different finding aids, and a site can have either or both.
 
 - **Topics** (steps 2 to 4, `filters.csv`) are up to 20 broad themes. Each has a color, and they
   drive the topic bar on interview pages and the Visualization page.
-- **Subjects** (step 5, `subject-map.csv`) are as many specific things as the interviews name,
-  in categories. A subject gathers other names under it: "Alcohol" can include whiskey,
-  moonshine and drinking. They drive the Subject Index page and the "In this interview" list.
+- **Subjects** (step 5, `subject-map.csv`) are the things that belong to this collection and
+  no other: its places, organizations, events, objects, ways of doing things and local figures.
+  They drive the Subject Index page and the "In this interview" list.
 
-In step 5 the model first lists the things each interview names, with line numbers, then
-gathers all the names into subjects and categories. You then review the list. Each subject
-shows how many lines it finds, and "lines" opens them. A line belongs to a subject when it
-holds the subject's name or any name under "Also includes", as a whole word, in any letter
-case, with or without a plural ending; or when the model marked the line as being about it.
+The subject index is meant as a portrait of the time and place the speakers describe. It is
+deliberately not a list of everything mentioned: "mother", "school" and "the car" are in every
+collection, and a reader who wants them has the topics and the site's search. Step 5 works
+like this:
+
+1. **A portrait of the collection.** A few sentences on where, when and who. "Draft a
+   portrait" writes one from the interview summaries made in step 2; you can change it or
+   write your own. The model is given it with every request that follows.
+2. **Each interview is read once.** The model puts forward every named place, and at most 20
+   other things (you can change the number): what a reader could learn about here and not
+   elsewhere, in the speaker's own words, with one sentence on what the speaker says about
+   it. It is told to leave out family members, everyday things and general themes.
+3. **A program checks the nominations.** A name that is not used anywhere in the transcripts
+   is dropped, since no reader could be sent to it, and so is a name made only of everyday
+   words.
+4. **The model files what is left.** It proposes five to nine headings named for this
+   collection, then files the nominated things under them, a lot at a time, and may leave
+   more out (as everyday, not particular to the collection, a private person, or too vague).
+   It refers to things by number and never retypes a name.
+5. **You review the list.** Each subject shows how many lines it finds, and the count opens
+   them. "Left out" lists everything that was nominated and did not make it, with the reason
+   and an "Add" button.
+
+A line belongs to a subject when it holds the subject's name or any name under "Also
+includes", as a whole word, in any letter case, with or without a plural ending; or when the
+model marked the line as being about it.
 
 - **Also includes** takes names separated by `|`. A name with a leading minus leaves a phrase
   out, matched exactly as typed: `British` with `England | -British Columbia` skips lines
@@ -102,6 +124,26 @@ case, with or without a plural ending; or when the model marked the line as bein
 
 Export writes `subject-map.csv` (columns `domain,tag,group,terms`) and adds a `terms` column
 to each transcript, listing the subjects of each line.
+
+## The record of the processing
+
+Export also writes a `_processing/` folder (into the .zip, and into the site when you save
+there). It is not published: Jekyll leaves out folders that begin with an underscore. Keep it
+with the repository so that anyone can see how the files were made.
+
+| File | What it holds |
+|---|---|
+| `README.md` | What was done, with counts: how much was nominated, kept and left out, and why |
+| `interviews.csv` | One row per interview: the model's summary, the speakers, the topics it found, and what each step did |
+| `topics-found.csv` | The topics the model saw in each interview, before they were combined |
+| `topics.csv` | The final topics, the note used for tagging, what was combined into each, and how many lines carry it |
+| `collection-portrait.md` | The portrait given to the model for the subject index |
+| `subjects-nominated.csv` | What each interview put forward, with the note on what the speaker says |
+| `subject-decisions.csv` | Every nominated thing and what became of it: an entry, under another entry, or left out and why; your own changes are marked "in review" |
+| `log.csv` | Each AI job: when, which service and model, how many requests, how long |
+
+The interview summaries can also be read in step 3, under "What the model found in each
+interview".
 
 ## Good to know
 
@@ -121,14 +163,16 @@ to each transcript, listing the subjects of each line.
 - **While the AI is working** a bar under the step buttons shows which interview and part it is
   on, the time so far and a rough time left. **Stop** ends the job after the current request;
   finished interviews are kept. Keep the tab open until it finishes.
+- **A request that gets no answer in five minutes** is given up and the job says so. Run the
+  step again later, choose a faster model, or choose a smaller amount of text per request.
 - The PDF reader (pdf.js) is loaded from cdnjs.cloudflare.com the first time you add a PDF.
 
 ## For developers
 
 - `js/parse.js` — text to rows, by rule; no browser APIs. `node cli.js file.txt` runs it.
 - `js/readers.js` — file formats to text, and the .zip writer.
-- `js/concepts.js` — the subject index: which lines belong to which subject, and the
-  `subject-map.csv` format. The rules match `_plugins/subject_map_index.rb`. No browser APIs.
+- `js/concepts.js` — the subject index: which lines belong to which subject, the checks on
+  what the model nominates, filing it under headings, and the `subject-map.csv` format. The rules match `_plugins/subject_map_index.rb`. No browser APIs.
 - `js/prompts.js` — the instructions and answer formats sent to the model.
 - `node test.js` checks `parse.js` and `concepts.js`.
 - `js/providers.js` — Anthropic, OpenAI-compatible and Gemini request formats.

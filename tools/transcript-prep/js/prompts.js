@@ -223,66 +223,107 @@
 
   /* ---------- the subject index ---------- */
 
-  var KINDS = ['person', 'place', 'organization', 'event', 'thing', 'practice', 'work', 'idea'];
+  // What the index is for. Every request in this step carries it.
+  var PURPOSE = [
+    'You are helping an oral history project build a subject index for a public web exhibit of its interviews.',
+    'The index is not an inventory of everything mentioned. It is a portrait of the particular time, place and way of life these narrators describe: the things a reader could learn about here and not in any other collection.',
+    'Answer only with the JSON object described.'
+  ].join('\n');
 
-  var MENTIONS = {
-    system: SHARED,
-    user: function (interview, part) {
+  var KINDS = ['place', 'person', 'organization', 'event', 'thing', 'practice', 'work'];
+
+  function portraitBlock(portrait) {
+    return portrait ? ['<collection_portrait>', portrait, '</collection_portrait>', ''] : [];
+  }
+
+  // a paragraph on what this collection is, written from the summaries made in step 2
+  var PORTRAIT = {
+    system: PURPOSE,
+    user: function (summaries, topics) {
       return [
-        'List the specific things that this ' + (part ? 'part of an ' : '') + 'interview names or plainly talks about, for a subject index of the whole collection: the kind of index found at the back of a book, where a reader looks up a person, a place or a thing and finds every passage on it.',
+        'Below are summaries of the interviews in one collection' + (topics ? ', and the topics found across them' : '') + '.',
+        'Write a portrait of the collection in 90 to 150 words, as plain sentences: where and when these lives were lived, who the narrators are, the kinds of work, institutions and events that shaped them, and what sets this collection apart from other oral histories.',
+        'Use only what the summaries say. Name places, industries, organizations and events where they are given. Do not praise the collection or address the reader.',
         '',
-        'Include people (other than the two speakers themselves), places, organizations and businesses, events and periods, objects, tools and technologies, practices and activities, works (books, songs, films, software), and conditions or ideas that are discussed (for example "alcoholism", "homesteading", "revision").',
-        'Leave out words too general to look up ("house", "work", "time") and things that are only named in a list with nothing said about them.',
-        '',
-        'For each give:',
-        '- name: the form a reader would look up. The fullest name the text supports ("Axel Anderson", not "Axel"); singular; lower case unless it is a proper name.',
-        '- kind: one of ' + KINDS.join(', ') + '.',
-        '- lines: the numbers of the lines where it is mentioned or discussed. Include a line that is plainly about it even when the word itself is not used there.',
-        '',
-        'Give the same thing one name throughout, whatever the speakers call it from line to line. Aim for the things most worth finding, usually 15 to 50 here.',
-        '',
-        '<interview id="' + interview.id + '">',
-        part || interview.numbered,
-        '</interview>'
+        '<interviews>',
+        summaries,
+        '</interviews>',
+        topics ? '\n<topics>\n' + topics + '\n</topics>' : ''
       ].join('\n');
     },
     schema: {
       type: 'object',
-      properties: {
-        mentions: {
-          type: 'array',
-          items: {
-            type: 'object',
-            properties: { name: { type: 'string' }, kind: { type: 'string', enum: KINDS }, lines: { type: 'array', items: { type: 'integer' } } },
-            required: ['name', 'kind', 'lines'],
-            additionalProperties: false
-          }
-        }
-      },
-      required: ['mentions'],
+      properties: { portrait: { type: 'string' } },
+      required: ['portrait'],
       additionalProperties: false
     }
   };
 
-  var THESAURUS = {
-    system: 'You are helping an oral history project build the subject index for a public web exhibit of its interviews. Answer only with the JSON object described.',
-    // names: "- name [kind], N lines in M interviews" lines; known: categories already made from earlier names
-    user: function (names, known) {
-      return [
-        'Below are names of things found across the interviews of one collection, with how often each comes up. Organise them into a subject index.',
+  // one reading of an interview: the few things in it that belong in the index
+  var NOMINATE = {
+    system: PURPOSE + '\nEach interview is given as numbered lines: [line number] SPEAKER: text. Refer to passages by line number. Never rewrite the transcript.',
+    user: function (interview, part, portrait, limit) {
+      return portraitBlock(portrait).concat([
+        'Read this ' + (part ? 'part of an ' : '') + 'interview and nominate what belongs in the subject index.',
         '',
-        '1. Fold together names for the same thing: spelling variants, nicknames, short and full forms. Choose the best one as the label and list the others under "includes".',
-        '2. Fold narrower things into a broader heading where a reader would look for them together, and list them under "includes": for example "Alcohol" with whiskey, moonshine, drinking, saloons; "Addiction" with alcoholism and drug use. You may write a heading of your own for this. Keep a thing as its own term when it comes up often enough to be looked up on its own.',
-        '3. Sort the terms into categories a reader can browse, such as People, Places, Organizations, Events, Work, Tools and technology, Home and family. Use between 4 and 12 categories and name them for this collection.',
+        'PLACES. List every named place that something is said about: towns, rivers, camps, streets, buildings, farms, districts. Places do not count toward the limit below.',
         '',
-        'Write every name under "includes" exactly as it is given below, so that it can be found in the transcripts. Leave out names that are too general to be useful.',
-        'Give a definition (one short sentence) only where a reader today would need one, such as an unfamiliar term, a local nickname or an abbreviation; otherwise an empty string.',
-        known && known.length ? '\nThese categories already exist from names sorted earlier. Use them where they fit, and add others if needed: ' + known.join('; ') + '.' : '',
+        'EVERYTHING ELSE. Choose at most ' + limit + ' things, the ones that belong most to this time, place and way of life:',
+        '- organizations, businesses, schools, churches, lodges and clubs, by name;',
+        '- events with a name or a date: a fire, a flood, a strike, a closure, a celebration;',
+        '- objects, tools, foods, machines and ways of doing things that a reader today would have to have explained, or that were done differently here;',
+        '- local words and expressions for things;',
+        '- people outside the speaker\'s own family who mattered locally (a doctor, a teacher, a mill owner) and public figures.',
+        'Ask of each: would it appear in the index of any oral history collection? If so, leave it out.',
         '',
-        '<names>',
+        'Always leave out:',
+        '- family relationships and the speaker\'s own relatives (mother, uncle, a husband by name);',
+        '- everyday things with nothing particular said about them (house, car, dinner, school, church, work);',
+        '- themes and abstractions the speakers do not name themselves (gender roles, work-life balance, economic hardship). Broad themes are handled elsewhere.',
+        '',
+        'For each give:',
+        '- name: in words that are used in the interview, so that it can be found there. The fullest form the text supports; singular; lower case unless it is a proper name. No notes or brackets.',
+        '- kind: one of ' + KINDS.join(', ') + '.',
+        '- says: one plain sentence, at most 25 words, on what the speaker says about it. From this interview only; nothing from your own knowledge.',
+        '- lines: the numbers of the lines where it is talked about.',
+        '',
+        '<interview id="' + interview.id + '">',
+        part || interview.numbered,
+        '</interview>'
+      ]).join('\n');
+    },
+    schema: {
+      type: 'object',
+      properties: {
+        subjects: {
+          type: 'array',
+          items: {
+            type: 'object',
+            properties: { name: { type: 'string' }, kind: { type: 'string', enum: KINDS }, says: { type: 'string' }, lines: { type: 'array', items: { type: 'integer' } } },
+            required: ['name', 'kind', 'says', 'lines'],
+            additionalProperties: false
+          }
+        }
+      },
+      required: ['subjects'],
+      additionalProperties: false
+    }
+  };
+
+  // the headings of the index, decided once with every nomination in view
+  var FRAME = {
+    system: PURPOSE,
+    user: function (portrait, names) {
+      return portraitBlock(portrait).concat([
+        'Below is everything nominated for the subject index of this collection, with the number of interviews each came from.',
+        'Propose between 5 and 9 categories for a reader to browse. Name them for this collection, not for collections in general: "The mills and the woods" rather than "Work"; "Fires, floods and the mines" rather than "Events". A category should hold at least five of the things listed; use fewer categories when the list is short.',
+        'Places have their own category, called "Places", which is made already: do not propose one for them.',
+        'For each category give its name (at most five words) and one sentence on what belongs in it.',
+        '',
+        '<nominated>',
         names,
-        '</names>'
-      ].join('\n');
+        '</nominated>'
+      ]).join('\n');
     },
     schema: {
       type: 'object',
@@ -291,19 +332,8 @@
           type: 'array',
           items: {
             type: 'object',
-            properties: {
-              category: { type: 'string' },
-              terms: {
-                type: 'array',
-                items: {
-                  type: 'object',
-                  properties: { label: { type: 'string' }, includes: { type: 'array', items: { type: 'string' } }, definition: { type: 'string' } },
-                  required: ['label', 'includes', 'definition'],
-                  additionalProperties: false
-                }
-              }
-            },
-            required: ['category', 'terms'],
+            properties: { name: { type: 'string' }, about: { type: 'string' } },
+            required: ['name', 'about'],
             additionalProperties: false
           }
         }
@@ -313,5 +343,66 @@
     }
   };
 
-  root.OHDPrompts = { format: FORMAT, discover: DISCOVER, index: INDEX, consolidate: CONSOLIDATE, tag: TAG, mentions: MENTIONS, thesaurus: THESAURUS, kinds: KINDS };
+  var REASONS = ['everyday', 'not particular to this collection', 'private person', 'too vague'];
+
+  // file a lot of nominations under the headings; things are referred to by number, never retyped
+  var SORT = {
+    system: PURPOSE,
+    // categories: "1. Name: what belongs"; items: "12. name [kind], 3 interviews. Speakers say: ..."; existing: "category number: label; label"
+    user: function (portrait, categories, items, existing) {
+      return portraitBlock(portrait).concat([
+        'Below are numbered things nominated for the subject index, and the categories of the index. Make index entries from them.',
+        '',
+        'An entry is one thing a reader would look up. For each entry give:',
+        '- category: the number of the category it belongs in.',
+        '- label: the heading a reader would look for. Usually the name of one of the things, written as it is given.',
+        '- items: the numbers of the things it covers. Put together different names for the same thing (spellings, short and full forms, nicknames). Put a narrower thing under a broader entry only when a reader would look for them together and the narrower one is not worth an entry of its own.',
+        '- note: one sentence, at most 25 words, on what the speakers say about it, drawn from the lines after "Speakers say". Not a dictionary definition, and nothing from your own knowledge. An empty string if they say nothing particular.',
+        '',
+        'Every number belongs either in exactly one entry or in "left_out". Leave a thing out, with a reason, when it is:',
+        '- "everyday": found in any household or any life, with nothing particular said about it here;',
+        '- "not particular to this collection": it would appear in the index of any oral history collection;',
+        '- "private person": a person named in a single interview who is not a public or local figure;',
+        '- "too vague": a reader could not tell what it refers to.',
+        'Things marked [place] always go in the Places category, and are left out only when they are too vague. Give a town one entry; put a place inside it (a street, a building) under the town only if little is said about it.',
+        'When in doubt about anything else, leave it out: a short index of the particular is the aim.',
+        existing ? '\nThese entries were made from things sorted earlier. To add to one, use its label exactly:\n' + existing : '',
+        '',
+        '<categories>',
+        categories,
+        '</categories>',
+        '',
+        '<things>',
+        items,
+        '</things>'
+      ]).join('\n');
+    },
+    schema: {
+      type: 'object',
+      properties: {
+        entries: {
+          type: 'array',
+          items: {
+            type: 'object',
+            properties: { category: { type: 'integer' }, label: { type: 'string' }, items: { type: 'array', items: { type: 'integer' } }, note: { type: 'string' } },
+            required: ['category', 'label', 'items', 'note'],
+            additionalProperties: false
+          }
+        },
+        left_out: {
+          type: 'array',
+          items: {
+            type: 'object',
+            properties: { item: { type: 'integer' }, reason: { type: 'string', enum: REASONS } },
+            required: ['item', 'reason'],
+            additionalProperties: false
+          }
+        }
+      },
+      required: ['entries', 'left_out'],
+      additionalProperties: false
+    }
+  };
+
+  root.OHDPrompts = { format: FORMAT, discover: DISCOVER, index: INDEX, consolidate: CONSOLIDATE, tag: TAG, portrait: PORTRAIT, nominate: NOMINATE, frame: FRAME, sort: SORT, kinds: KINDS, reasons: REASONS };
 })(typeof window !== 'undefined' ? window : globalThis);

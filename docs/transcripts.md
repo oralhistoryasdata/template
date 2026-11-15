@@ -28,8 +28,9 @@ Transcript Prep drafts these when "Also write an index for each interview" is ti
 ## Subject index (`_data/subject-map.csv`)
 
 Topics (`filters.csv`) are up to 20 broad themes with a color each. A subject index is the
-other kind of finding aid: as many specific people, places and things as the interviews
-name, each with the other names gathered under it, in categories. A site can have either or
+other kind of finding aid: the places, organizations, events, objects and ways of doing things
+that are particular to this collection, under headings named for it. It is meant as a portrait
+of the time and place the speakers describe, not a list of everything they mention. A site can have either or
 both. With a `subject-map.csv` the site gets:
 
 - the **Subject Index** page (`pages/subject-index.md`): search, browse by category or A-Z,
@@ -47,6 +48,11 @@ if you do not use it.
 | `tag` | The category, such as `Places` or `Writing tools`. Rows with the same category are merged. |
 | `terms` | The category's subjects, separated by `;`. |
 | `domain`, `group` | Optional, for compatibility with other OHD sites; not shown on this page. |
+
+Transcript Prep builds this file in its step 5, and writes a `_processing/` folder beside
+`_data/` recording what its AI model nominated, kept and left out, along with the summary it
+wrote of each interview. The folder is not published; keep it as the record of how the index
+was made.
 
 A subject is written `Label = also this | and this | -but not this phrase: A definition`.
 

@@ -87,25 +87,49 @@
     });
   }
 
-  // POST JSON; waits and tries again when the service is busy or rate limited
+  var LIMIT = 5 * 60 * 1000;   // how long one request may take
+
+  // a signal that aborts when the job is stopped, or when the request has taken too long
+  function timeLimit(signal) {
+    var controller = typeof AbortController === 'undefined' ? null : new AbortController();
+    var limit = { signal: controller ? controller.signal : signal, late: false, done: function () { clearTimeout(timer); if (signal) signal.removeEventListener('abort', halt); } };
+    function halt() { if (controller) controller.abort(); }
+    var timer = setTimeout(function () { limit.late = true; halt(); }, LIMIT);
+    if (signal) { if (signal.aborted) halt(); else signal.addEventListener('abort', halt); }
+    return limit;
+  }
+
+  // POST JSON; waits and tries again when the service is busy or rate limited.
+  // A request that gets no answer in five minutes is given up, not tried again: a service that
+  // slow will be as slow the next time, and the job would seem to hang.
   function post(url, headers, body, request, attempt) {
     attempt = attempt || 1;
     request = request || {};
     headers = Object.assign({ 'Content-Type': 'application/json' }, headers);
-    return send(url, { method: 'POST', headers: headers, body: JSON.stringify(body), signal: request.signal }).then(function (response) {
-      if ([429, 500, 502, 503, 504, 529].indexOf(response.status) > -1 && attempt < 5) {
+    var limit = timeLimit(request.signal);
+    return send(url, { method: 'POST', headers: headers, body: JSON.stringify(body), signal: limit.signal }).then(function (response) {
+      if ([429, 500, 502, 503, 504, 529].indexOf(response.status) > -1 && attempt < 4) {
+        limit.done();
         var after = Math.min(parseFloat(response.headers.get('retry-after')) || attempt * 6, 60);
         if (request.onWait) {
           request.onWait((response.status === 429 ? 'The service is limiting how fast this key can be used' : 'The service is busy') +
-            '; trying again in ' + Math.round(after) + ' seconds (try ' + (attempt + 1) + ' of 5)');
+            '; trying again in ' + Math.round(after) + ' seconds (try ' + (attempt + 1) + ' of 4)');
         }
         return wait(after * 1000, request.signal).then(function () { return post(url, headers, body, request, attempt + 1); });
       }
       return response.text().then(function (text) {
+        limit.done();
         var data = null;
         try { data = JSON.parse(text); } catch (e) { data = null; }
         return { ok: response.ok, status: response.status, data: data, text: text };
       });
+    }).catch(function (error) {
+      limit.done();
+      if (limit.late && !(request.signal && request.signal.aborted)) {
+        throw AIError('The AI service did not answer within 5 minutes.',
+          'It may be overloaded, or the model may be too slow for this much text. Try again later, choose a faster model, or choose a smaller "amount of text per request".');
+      }
+      throw error;
     });
   }
 

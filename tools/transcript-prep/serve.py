@@ -17,6 +17,7 @@ import argparse
 import json
 import os
 import sys
+import socket
 import threading
 import urllib.error
 import urllib.request
@@ -28,17 +29,20 @@ TOOL_DIR = os.path.dirname(os.path.abspath(__file__))
 SITE_DIR = os.path.abspath(os.path.join(TOOL_DIR, "..", ".."))
 DATA_DIR = os.path.join(SITE_DIR, "_data")
 MAX_BODY = 64 * 1024 * 1024
+RELAY_TIMEOUT = 330  # seconds; the page itself gives up on a request after 300
 
 
 def safe_data_path(relative):
-    """A path inside _data/, or None. Only .csv files are written."""
+    """A path the tool may write, or None: .csv files inside _data/, and .csv or .md files
+    inside _processing/ (the record of how the files were made; Jekyll does not publish it)."""
     relative = str(relative).replace("\\", "/")
-    if not relative.startswith("_data/") or not relative.endswith(".csv"):
-        return None
-    target = os.path.abspath(os.path.join(SITE_DIR, relative))
-    if os.path.commonpath([target, DATA_DIR]) != DATA_DIR:
-        return None
-    return target
+    for folder, endings in (("_data", (".csv",)), ("_processing", (".csv", ".md"))):
+        if relative.startswith(folder + "/") and relative.endswith(endings):
+            root = os.path.join(SITE_DIR, folder)
+            target = os.path.abspath(os.path.join(SITE_DIR, relative))
+            if os.path.commonpath([target, root]) == root:
+                return target
+    return None
 
 
 class Handler(SimpleHTTPRequestHandler):
@@ -54,11 +58,14 @@ class Handler(SimpleHTTPRequestHandler):
 
     def reply(self, status, payload):
         body = json.dumps(payload).encode("utf-8")
-        self.send_response(status)
-        self.send_header("Content-Type", "application/json")
-        self.send_header("Content-Length", str(len(body)))
-        self.end_headers()
-        self.wfile.write(body)
+        try:
+            self.send_response(status)
+            self.send_header("Content-Type", "application/json")
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+        except (BrokenPipeError, ConnectionResetError):
+            pass  # the page stopped waiting (Stop was pressed, or the tab was closed)
 
     def from_this_page(self):
         # Browsers do not let other websites send this header here without permission,
@@ -101,7 +108,7 @@ class Handler(SimpleHTTPRequestHandler):
         for item in files:
             target = safe_data_path(item.get("path", ""))
             if target is None:
-                return self.reply(400, {"error": "Refused to write outside _data: %s" % item.get("path")})
+                return self.reply(400, {"error": "Refused to write outside _data and _processing: %s" % item.get("path")})
             targets.append((item["path"], target, item.get("text", "")))
         existing = [path for path, target, _ in targets if os.path.exists(target)]
         if existing and not payload.get("overwrite"):
@@ -128,19 +135,24 @@ class Handler(SimpleHTTPRequestHandler):
             if name.lower() not in ("host", "content-length", "origin", "referer", "anthropic-dangerous-direct-browser-access"):
                 request.add_header(name, str(value))
         try:
-            with urllib.request.urlopen(request, timeout=600) as response:
+            with urllib.request.urlopen(request, timeout=RELAY_TIMEOUT) as response:
                 status, data, headers = response.status, response.read(), response.headers
         except urllib.error.HTTPError as error:
             status, data, headers = error.code, error.read(), error.headers
-        except Exception as error:  # no connection, bad address, timeout
+        except (TimeoutError, socket.timeout):
+            return self.reply(504, {"error": {"message": "%s did not answer within %d seconds." % (parsed.netloc, RELAY_TIMEOUT)}})
+        except Exception as error:  # no connection, bad address
             return self.reply(502, {"error": {"message": "Could not reach %s: %s" % (parsed.netloc, error)}})
-        self.send_response(status)
-        self.send_header("Content-Type", headers.get("Content-Type", "application/json"))
-        if headers.get("Retry-After"):
-            self.send_header("Retry-After", headers.get("Retry-After"))
-        self.send_header("Content-Length", str(len(data)))
-        self.end_headers()
-        self.wfile.write(data)
+        try:
+            self.send_response(status)
+            self.send_header("Content-Type", headers.get("Content-Type", "application/json"))
+            if headers.get("Retry-After"):
+                self.send_header("Retry-After", headers.get("Retry-After"))
+            self.send_header("Content-Length", str(len(data)))
+            self.end_headers()
+            self.wfile.write(data)
+        except (BrokenPipeError, ConnectionResetError):
+            pass  # the page stopped waiting (Stop was pressed, or the tab was closed)
 
 
 def main():

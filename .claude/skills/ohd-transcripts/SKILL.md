@@ -140,9 +140,10 @@ The times come from the transcript's own timestamps, not from you. If it reports
 `"has_times": false`, tell the person the Index tab will list the sections without times to
 jump to.
 
-A subject index (`_data/subject-map.csv`: specific people, places and things, each with the
-names folded under it) is made in step 5 of the browser tool in `tools/transcript-prep/`,
-which shows how many lines each subject finds as it is edited. This skill does not build
+A subject index (`_data/subject-map.csv`: the places, organizations, events and ways of doing
+things particular to the collection) is made in step 5 of the browser tool in
+`tools/transcript-prep/`, which also writes a `_processing/` folder recording what was
+nominated, kept and left out. This skill does not build
 one; point the person there if they ask.
 
 ### 6. Check and hand over
