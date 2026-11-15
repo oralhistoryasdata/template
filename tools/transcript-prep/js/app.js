@@ -310,7 +310,7 @@
     var local = /^(localhost|127\.0\.0\.1)(:|$)/.test(host);
     $('ai-notice').textContent = local
       ? 'The text of your transcripts will be sent to a model running on this computer (' + host + '). It does not leave this machine.'
-      : 'In steps 2 and 4 the text of your transcripts is sent to ' + (host || 'the service you choose') + '. Check that this is allowed for your interviews (restrictions, consent, sensitive content) before you continue. Using the service may cost money on your account.';
+      : 'In steps 2, 4 and 5 the text of your transcripts is sent to ' + (host || 'the service you choose') + '. Check that this is allowed for your interviews (restrictions, consent, sensitive content) before you continue. Using the service may cost money on your account.';
     estimate();
   }
 

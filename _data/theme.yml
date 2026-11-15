@@ -28,6 +28,17 @@ topic-viz-tags: filters ## filters / all --> filters = only the tags listed in _
 topic-viz-label: auto ## auto / any metadata field (e.g. title) --> names each bar. auto = interviewee (or person_name on person records); another field, like title, gives each interview its own bar with "With <interviewee>" shown when it's selected; an empty value falls back to title
 topic-viz-output: assets/data/topic-viz ## where the visualization's index and per-topic JSON files are written
 
+##########
+# Subject Index / Oral History as Data Options
+#
+# A subject index lists the specific people, places and things that come up in the interviews, each with the names
+# gathered under it, and links to every passage. It is built from _data/subject-map.csv (tools/transcript-prep can
+# write it) by _plugins/subject_map_index.rb. Without that file these options do nothing.
+subject-index: true ## true/false --> false if you remove the Subject Index page (pages/subject-index.md); interview pages then stop linking to it
+subject-drawer: true ## true/false --> determines if interview pages offer "In this interview", a list of the subjects mentioned there that the reader calls up
+subject-map-context-words: 25 ## how many words are shown on either side of a subject in each passage on the Subject Index page
+subject-map-related: 6 ## how many "see also" subjects to list for each subject (0 for none)
+
 ### JSON downloads ###
 # If you turn the below option `json-generation` to true, you'll need to run the rake command `generate_json` -- that command will generate the json files for your collection.
 # This only affects the JSON downloads; the visualization no longer uses it.

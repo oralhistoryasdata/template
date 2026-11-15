@@ -45,5 +45,8 @@ $theme-link-color: {{ site.data.theme.link-color | default: '""' }};
 /* topic visualization page and the interview page topic bar */
 @use "topic-viz";
 
+/* subject index page and the "In this interview" list on interview pages */
+@use "subject-index";
+
 /* pull in custom styles to override everything else */
 @use "custom";

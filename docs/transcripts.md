@@ -25,6 +25,52 @@ The file is named after the interview's `objectid` (or its `object-transcript` v
 Transcript Prep drafts these when "Also write an index for each interview" is ticked in step 2;
 `_data/indexes/example.csv` is a sample.
 
+## Subject index (`_data/subject-map.csv`)
+
+Topics (`filters.csv`) are up to 20 broad themes with a color each. A subject index is the
+other kind of finding aid: as many specific people, places and things as the interviews
+name, each with the other names gathered under it, in categories. A site can have either or
+both. With a `subject-map.csv` the site gets:
+
+- the **Subject Index** page (`pages/subject-index.md`): search, browse by category or A-Z,
+  open a subject to read its passages grouped by interview, and follow "see also" to the
+  subjects that come up beside it. Each subject has its own address (`?term=`).
+- **In this interview** on each interview page: a button beside the topic menu that opens a
+  list of the subjects mentioned in that interview. Choosing one steps through its lines and
+  links to its passages in the other interviews.
+
+Without the file neither appears; remove the "Subject Index" row from `_data/config-nav.csv`
+if you do not use it.
+
+| Column | What it holds |
+|---|---|
+| `tag` | The category, such as `Places` or `Writing tools`. Rows with the same category are merged. |
+| `terms` | The category's subjects, separated by `;`. |
+| `domain`, `group` | Optional, for compatibility with other OHD sites; not shown on this page. |
+
+A subject is written `Label = also this | and this | -but not this phrase: A definition`.
+
+- A line of a transcript belongs to the subject when it holds the label or any name after
+  `=`, as a whole word, in any letter case, with or without a plural ending.
+- A name with a leading minus is matched exactly as typed, and a line where the subject
+  occurs only inside it is left out: `Word processor = Word | -word` finds "Word" but not
+  "word"; `British = England | -British Columbia` skips "British Columbia".
+- A note in brackets is shown but not matched: `Boise (Ada County)` finds "Boise".
+- The definition is optional and shown when the subject is opened.
+
+Transcripts may also have a `terms` column listing the subjects of each line, separated by
+`;`. A subject listed there is taken from the column (so a line can belong to a subject
+without naming it); a subject that appears in no `terms` column is found by its words.
+Transcript Prep (step 5) writes both the CSV and the column. Only transcripts with a row in
+the metadata are indexed, since passages link to interview pages.
+
+| Option in `_data/theme.yml` | What it does |
+|---|---|
+| `subject-drawer: false` | Interview pages do not offer "In this interview". |
+| `subject-index: false` | Interview pages stop linking to the Subject Index page (use it if you remove the page). |
+| `subject-map-context-words: 25` | Words shown on either side of the subject in each passage. |
+| `subject-map-related: 6` | How many "see also" subjects to list; `0` for none. |
+
 ## Interview page options (`_data/theme.yml`)
 
 | Option | What it does |
