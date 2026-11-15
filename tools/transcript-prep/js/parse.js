@@ -361,6 +361,14 @@
     return records.map(function (record) { return record.map(csvField).join(','); }).join('\n') + '\n';
   }
 
+  /** The time to show for line i: its own timestamp, or the nearest earlier one, or ''. */
+  function timeAt(rows, i) {
+    for (var n = Math.min(i, rows.length - 1); n >= 0; n--) {
+      if (rows[n].timestamp) return String(rows[n].timestamp).replace(/^\[|\]$/g, '').trim();
+    }
+    return '';
+  }
+
   /** A safe objectid / tag: lowercase letters, digits, hyphens and underscores. */
   function slug(text) {
     return String(text).toLowerCase().normalize('NFKD').replace(/[\u0300-\u036f]/g, '')
@@ -369,6 +377,6 @@
 
   root.OHDParse = {
     toRows: toRows, captionsToRows: captionsToRows, csvToRows: csvToRows, detect: detect, toLines: toLines,
-    toCsv: toCsv, parseCsv: parseCsv, recordsToCsv: recordsToCsv, csvField: csvField, slug: slug, normalizeTime: normalizeTime
+    toCsv: toCsv, parseCsv: parseCsv, recordsToCsv: recordsToCsv, csvField: csvField, slug: slug, normalizeTime: normalizeTime, timeAt: timeAt
   };
 })(typeof window !== 'undefined' ? window : globalThis);

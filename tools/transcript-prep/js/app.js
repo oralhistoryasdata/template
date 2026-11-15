@@ -19,9 +19,10 @@
 
   var state = {
     step: 1,
-    files: [],     // { uid, name, id, source, options, parsed, names, meta, candidates, tagged, error, open }
+    files: [],     // { uid, name, id, source, options, parsed, names, meta, candidates, index, tagged, error, open }
     topics: [],    // { tag, description, guidance, merged }
     target: 14,
+    wantIndex: false,   // also write _data/indexes/<objectid>.csv
     ai: { preset: 'claude', format: 'anthropic', base: '', key: '', model: '', chunk: 40000, remember: false },
     site: null     // set when the page is served by serve.py
   };
@@ -121,7 +122,7 @@
       if (!picked) { render(); return; }
       var file = {
         uid: ++uid, name: picked.name, id: uniqueId(OHDParse.slug(picked.name.replace(/\.[^.]+$/, ''))),
-        source: null, options: { mode: 'auto', speakers: '' }, parsed: null, names: {}, meta: {}, candidates: null, tagged: false, error: '', open: false
+        source: null, options: { mode: 'auto', speakers: '' }, parsed: null, names: {}, meta: {}, candidates: null, index: null, tagged: false, error: '', open: false
       };
       state.files.push(file);
       renderFiles();
@@ -242,7 +243,7 @@
       }
     };
     var reparse = function () {
-      try { parseFile(file); file.candidates = null; } catch (error) { fail(error); }
+      try { parseFile(file); file.candidates = null; file.index = null; } catch (error) { fail(error); }
       renderFiles();
     };
     if (file.open) fill();
@@ -500,7 +501,7 @@
   // while a job runs, the things it is reading must not change under it
   function setBusy(on) {
     busy = on;
-    ['discover', 'tag-all', 'project-open', 'files', 'filters-file', 'ai-load'].forEach(function (id) { $(id).disabled = on; });
+    ['discover', 'tag-all', 'project-open', 'files', 'filters-file', 'ai-load', 'want-index'].forEach(function (id) { $(id).disabled = on; });
     ['file-list', 'topic-list', 'tagged-list', 'ai-panel'].forEach(function (id) { $(id).inert = on; $(id).classList.toggle('held', on); });
     $('topic-add').disabled = on || state.topics.length >= MAX_TOPICS;
     markSteps();
@@ -508,19 +509,35 @@
 
   /* ---------- step 2: find topics ---------- */
 
+  // what a reading of this interview still has to produce
+  function needs(file) {
+    return { topics: !file.candidates, index: state.wantIndex && !file.index };
+  }
+
+  /** One reading of an interview: its candidate topics, its index sections, or both. */
   function discoverOne(file, chunks, run) {
+    var want = needs(file);
     var found = { summary: '', interviewee: '', interviewer: '', topics: [] };
+    var sections = [];
     return chunks.reduce(function (chain, chunk, n) {
       return chain.then(function () {
-        run.begin(file, n, 'Reading');
+        run.begin(file, n, want.topics ? 'Reading' : 'Indexing');
+        var prompt = want.topics ? OHDPrompts.discover : OHDPrompts.index;
         return ask(run, {
-          system: OHDPrompts.discover.system,
-          user: OHDPrompts.discover.user({ id: file.id }, chunk.text),
-          schema: OHDPrompts.discover.schema,
-          name: 'interview_topics'
+          system: prompt.system,
+          user: prompt.user({ id: file.id }, chunk.text, want.index),
+          schema: want.topics ? (want.index ? prompt.schemaWithSections : prompt.schema) : prompt.schema,
+          name: want.topics ? 'interview_topics' : 'interview_index'
         });
       }).then(function (answer) {
         run.tick(file);
+        (want.index && Array.isArray(answer.sections) ? answer.sections : []).forEach(function (section) {
+          var start = parseInt(section && section.start, 10);
+          var title = String((section && section.title) || '').trim();
+          if (isNaN(start) || !title) return;
+          sections.push({ start: Math.min(Math.max(start, chunk.first), chunk.last), title: title, description: String(section.description || '').trim() });
+        });
+        if (!want.topics) return;
         if (!found.summary && answer.summary) found.summary = String(answer.summary);
         if (!found.interviewee && answer.interviewee) found.interviewee = String(answer.interviewee);
         if (!found.interviewer && answer.interviewer) found.interviewer = String(answer.interviewer);
@@ -537,8 +554,22 @@
         });
       });
     }, Promise.resolve()).then(function () {
-      file.candidates = found.topics;
-      file.meta = { summary: found.summary, interviewee: found.interviewee, interviewer: found.interviewer };
+      if (want.topics) {
+        file.candidates = found.topics;
+        file.meta = { summary: found.summary, interviewee: found.interviewee, interviewer: found.interviewer };
+      }
+      if (want.index) file.index = tidySections(sections);
+      return want;
+    });
+  }
+
+  // in line order, one section per starting line
+  function tidySections(sections) {
+    var seen = {};
+    return sections.slice().sort(function (a, b) { return a.start - b.start; }).filter(function (section) {
+      if (seen[section.start]) return false;
+      seen[section.start] = true;
+      return true;
     });
   }
 
@@ -573,14 +604,21 @@
     var files = readyFiles();
     if (!files.length) { say('Add at least one transcript first.'); go(1); return; }
     var keep = state.topics.filter(function (topic) { return topic.kept; });
-    var plan = files.filter(function (file) { return !file.candidates; }).map(function (file) {
+    var plan = files.filter(function (file) { var want = needs(file); return want.topics || want.index; }).map(function (file) {
       var chunks = parts(file, 0);
       return { file: file, chunks: chunks, count: chunks.length };
     });
-    var run = startRun({ name: 'Finding topics', step: 2, box: $('discover-progress'), plan: plan, extra: 1 });
+    // with a topic list in hand and nothing new read for topics, only the indexes are wanted
+    var combine = !state.topics.length || !plan.length || plan.some(function (entry) { return needs(entry.file).topics; });
+    var run = startRun({ name: combine ? 'Finding topics' : 'Writing indexes', step: 2, box: $('discover-progress'), plan: plan, extra: combine ? 1 : 0 });
+    var again = 'Stopped. The interviews already read are kept; press "Find topics" to carry on.';
     var work = function (entry) {
-      return discoverOne(entry.file, entry.chunks, run).then(function () {
-        run.close(entry.file, plural(entry.file.candidates.length, 'topic') + ' found');
+      var file = entry.file;
+      return discoverOne(file, entry.chunks, run).then(function (want) {
+        var got = [];
+        if (want.topics) got.push(plural(file.candidates.length, 'topic') + ' found');
+        if (want.index) got.push(plural(file.index.length, 'index section'));
+        run.close(file, got.join(', '));
         touch();
       });
     };
@@ -588,17 +626,24 @@
       run.close(entry.file, (error.message || String(error)) + (error.detail ? ' ' + error.detail : ''), true);
     };
     inTurn(plan, work, run).then(function (failed) {
-      if (run.stopped) { run.end('Stopped. The interviews already read are kept; press "Find topics" to carry on.'); return null; }
+      if (run.stopped) { run.end(again); return null; }
       if (failed === plan.length && plan.length) throw new Error('None of the interviews could be read by the model. The reason is listed beside each one below.');
+      var retry = failed ? ' ' + plural(failed, 'interview') + ' could not be read; run this step again to retry them.' : '';
+      if (!combine) {
+        run.end('Done.');
+        say('Indexes written. Check them in step 4, under each interview.' + retry, '', true);
+        go(4);
+        return null;
+      }
       run.phase('Combining what was found into one list of about ' + state.target + ' topics');
       return consolidate(keep, run).then(function () {
         run.tick();
         run.end('Done.');
-        say(plural(state.topics.length, 'topic') + ' proposed. Review them before tagging.' + (failed ? ' ' + plural(failed, 'interview') + ' could not be read; run this step again to retry them.' : ''), '', true);
+        say(plural(state.topics.length, 'topic') + ' proposed. Review them before tagging.' + retry, '', true);
         go(3);
       });
     }).catch(function (error) {
-      if (run.stopped || error.stopped) { run.end('Stopped. The interviews already read are kept; press "Find topics" to carry on.'); return; }
+      if (run.stopped || error.stopped) { run.end(again); return; }
       run.end('Stopped because of a problem.', true);
       fail(error);
     });
@@ -825,6 +870,61 @@
     });
   }
 
+  /* ---------- the interview's index ---------- */
+
+  function indexCsv(file) {
+    return OHDParse.recordsToCsv([['time', 'title', 'description']].concat((file.index || []).map(function (section) {
+      return [OHDParse.timeAt(file.parsed.rows, section.start), section.title, section.description];
+    })));
+  }
+
+  // the sections of one interview's index, to check and correct
+  function indexEditor(file) {
+    var rows = file.parsed.rows;
+    var summary = el('summary');
+    var body = el('div', { class: 'index-list' });
+    var details = el('details', { class: 'index-edit', ontoggle: function () { file.indexOpen = details.open; } }, summary, body);
+    if (file.indexOpen) details.setAttribute('open', '');
+    var fill = function () {
+      var sections = file.index || [];
+      summary.textContent = sections.length ? 'Index: ' + plural(sections.length, 'section') : 'Index: none yet';
+      body.textContent = '';
+      if (sections.length && !rows.some(function (row) { return row.timestamp; })) {
+        body.appendChild(el('p', { class: 'hint', text: 'This transcript has no timestamps, so the Index tab will list these sections without times to jump to.' }));
+      }
+      if (!sections.length) body.appendChild(el('p', { class: 'hint', text: 'Tick "Also write an index" in step 2 and press "Find topics" to have one drafted, or add sections yourself.' }));
+      sections.forEach(function (section, i) {
+        var time = el('span', { class: 'when', text: OHDParse.timeAt(rows, section.start) || 'no time' });
+        var line = el('input', { type: 'number', min: '0', max: String(rows.length - 1), value: String(section.start), 'aria-label': 'Line the section starts on', onchange: function () {
+          var n = parseInt(line.value, 10);
+          section.start = isNaN(n) ? section.start : Math.min(Math.max(n, 0), rows.length - 1);
+          file.index = tidySections(file.index);
+          fill();
+        } });
+        var title = el('input', { type: 'text', value: section.title, 'aria-label': 'Section title', placeholder: 'Title', onchange: function () { section.title = title.value.trim(); } });
+        var description = el('textarea', { rows: '2', 'aria-label': 'Section description', placeholder: 'Description', onchange: function () { section.description = description.value.trim(); } });
+        description.value = section.description;
+        body.appendChild(el('div', { class: 'section' },
+          el('label', { class: 'at' }, 'Line', line), time, title,
+          el('button', { type: 'button', class: 'small danger', text: 'Delete', onclick: function () { file.index.splice(i, 1); fill(); } }),
+          description));
+      });
+      body.appendChild(el('div', { class: 'next-row' }, el('button', { type: 'button', class: 'small', text: 'Add a section', onclick: function () {
+        file.index = file.index || [];
+        var taken = {};
+        file.index.forEach(function (section) { taken[section.start] = true; });
+        var at = file.index.length ? Math.min(file.index[file.index.length - 1].start + 1, rows.length - 1) : 0;
+        while (taken[at] && at < rows.length - 1) at++;
+        if (taken[at]) { say('Every line already starts a section.'); return; }
+        file.index.push({ start: at, title: 'New section', description: '' });
+        file.index = tidySections(file.index);
+        fill();
+      } })));
+    };
+    fill();
+    return details;
+  }
+
   function renderTagged() {
     var list = $('tagged-list');
     list.textContent = '';
@@ -850,7 +950,7 @@
         el('div', { class: 'card-head' }, el('div', { class: 'name' }, el('b', { text: file.id }),
           el('small', { text: tagged ? tagged + ' of ' + plural(rows.length, 'line') + ' tagged (' + Math.round((tagged / rows.length) * 100) + '%)' : 'Not tagged yet' }))),
         el('canvas', { class: 'strip', 'data-uid': String(file.uid), 'aria-hidden': 'true' }),
-        legend, details));
+        legend, details, file.index || state.wantIndex ? indexEditor(file) : null));
     });
     $('export-panel').hidden = !readyFiles().length;
     $('export-site').hidden = !state.site;
@@ -868,6 +968,10 @@
     if (withTopics && state.topics.length) {
       files.push({ name: '_data/filters.csv', text: OHDParse.recordsToCsv([['tag', 'description']].concat(state.topics.map(function (t) { return [t.tag, t.description]; }))) });
     }
+    readyFiles().forEach(function (file) {
+      if (file.index && file.index.length) files.push({ name: '_data/indexes/' + file.id + '.csv', text: indexCsv(file) });
+    });
+    var indexed = files.some(function (file) { return file.name.indexOf('_data/indexes/') === 0; });
     var metadata = [['objectid', 'title', 'interviewee', 'interviewer', 'date', 'description', 'subject', 'location', 'display_template', 'object_location']];
     readyFiles().forEach(function (file) {
       var person = file.meta.interviewee || '';
@@ -882,6 +986,7 @@
       '',
       '1. Copy the files in _data/transcripts/ into your site\'s _data/transcripts/ folder.',
       withTopics ? '2. Copy _data/filters.csv into your site\'s _data/ folder (it replaces the list of topics).' : '2. (No topics were exported.)',
+      indexed ? '   Copy the files in _data/indexes/ into your site\'s _data/indexes/ folder: each is the "Index" tab of one interview.' : null,
       '3. metadata-starter.csv has one row per interview. Copy its rows into your site\'s metadata CSV,',
       '   fill in the blanks (date, location, a link to the audio or video in object_location), and check',
       '   the names and descriptions, which were drafted by an AI model.',
@@ -889,7 +994,7 @@
       'Each transcript file is named after the interview\'s objectid. The name must match the objectid',
       'in your metadata for the transcript to appear on that interview\'s page.',
       ''
-    ].join('\n') });
+    ].filter(function (line) { return line !== null; }).join('\n') });
     return files;
   }
 
@@ -912,7 +1017,7 @@
   /* ---------- keeping work: in this browser, and as a project file ---------- */
 
   function projectData() {
-    return { app: 'ohd-transcript-prep', version: 2, step: state.step, topics: state.topics, target: state.target, files: state.files.filter(ready) };
+    return { app: 'ohd-transcript-prep', version: 2, step: state.step, topics: state.topics, target: state.target, wantIndex: state.wantIndex, files: state.files.filter(ready) };
   }
 
   function hasWork(project) {
@@ -922,6 +1027,7 @@
   function restore(project) {
     state.topics = project.topics || [];
     state.target = project.target || state.target;
+    state.wantIndex = !!project.wantIndex;
     state.files = (project.files || []).map(function (f) { f.uid = ++uid; return f; });
     state.step = [1, 2, 3, 4].indexOf(project.step) > -1 ? project.step : 1;
   }
@@ -1063,6 +1169,7 @@
     });
     $('target').value = state.target;
     $('target-out').textContent = state.target;
+    $('want-index').checked = state.wantIndex;
     if (state.step === 1) renderFiles();
     if (state.step === 2) renderConnection();
     if (state.step === 3) renderTopics();
@@ -1116,6 +1223,7 @@
     });
 
     $('target').addEventListener('input', function (event) { state.target = parseInt(event.target.value, 10); $('target-out').textContent = state.target; saveSettings(); });
+    $('want-index').addEventListener('change', function (event) { state.wantIndex = event.target.checked; });
     $('discover').addEventListener('click', discover);
     $('filters-file').addEventListener('change', function (event) { if (event.target.files[0]) loadFilters(event.target.files[0]); event.target.value = ''; });
     $('topic-add').addEventListener('click', function () {
@@ -1162,6 +1270,6 @@
   }
 
   // for tests
-  window.OHDApp = { state: state, addFiles: addFiles, exportFiles: exportFiles, applyRanges: applyRanges, render: render, go: go };
+  window.OHDApp = { state: state, addFiles: addFiles, exportFiles: exportFiles, applyRanges: applyRanges, render: render, go: go, saveNow: saveNow };
   start();
 })();

@@ -26,6 +26,8 @@ needs neither.
 - `_data/transcripts/<objectid>.csv` with the columns `speaker,words,tags,timestamp`. One line
   per paragraph or turn. `tags` holds topic tags separated by `;`. The file name must equal
   the interview's `objectid` in the site's metadata CSV (named in `_config.yml`, `metadata:`).
+- `_data/indexes/<objectid>.csv` (optional) with the columns `time,title,description`: the
+  interview's "Index" tab.
 - `_data/filters.csv` with the columns `tag,description`: the topics, at most 20. Their order
   sets their colors. `tag` is a short label shown on buttons; `description` is a phrase shown
   in the "Filter by Topic" menu.
@@ -117,7 +119,28 @@ python3 .claude/skills/ohd-transcripts/ohd_transcripts.py apply smith_mary range
 It reports any range it skipped (unknown tag, or line numbers outside the transcript). Fix
 and re-run rather than editing the CSV by hand.
 
-### 5. Check and hand over
+### 5. Index (optional)
+
+Ask whether they want an index for each interview: the "Index" tab on the interview's page,
+which divides it into sections with a title, a short description and the time each starts.
+If so, read the numbered lines and write
+`{"sections": [{"start": 0, "title": "Family homestead; riding stride saddle", "description": "..."}, ...]}`:
+
+- start a new section wherever the conversation moves to a new subject, usually every few
+  minutes of talk (very roughly every 15 to 40 lines); `start` is the line it begins on;
+- `title`: the subjects covered, as short phrases separated by semicolons;
+- `description`: two or three plain sentences in the third person, naming the people and
+  places that come up. Summarise; do not quote.
+
+```
+python3 .claude/skills/ohd-transcripts/ohd_transcripts.py index smith_mary sections.json
+```
+
+The times come from the transcript's own timestamps, not from you. If it reports
+`"has_times": false`, tell the person the Index tab will list the sections without times to
+jump to.
+
+### 6. Check and hand over
 
 ```
 python3 .claude/skills/ohd-transcripts/ohd_transcripts.py validate

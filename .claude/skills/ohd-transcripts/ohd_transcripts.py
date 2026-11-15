@@ -6,10 +6,11 @@
     ohd_transcripts.py number ID                    the transcript as numbered lines (to stdout)
     ohd_transcripts.py apply ID RANGES.json         write tags onto lines, by line number
     ohd_transcripts.py filters TOPICS.json          write _data/filters.csv
+    ohd_transcripts.py index ID SECTIONS.json       write _data/indexes/ID.csv (the Index tab)
     ohd_transcripts.py validate                     check every transcript against filters.csv
 
 Run from the root of an Oral History as Data site. Words are never edited by `apply`:
-it changes only the tags column.
+it changes only the tags column. A "terms" column (subject index), if present, is kept.
 """
 
 import argparse
@@ -27,6 +28,7 @@ from xml.etree import ElementTree
 SITE = os.getcwd()
 TRANSCRIPTS = os.path.join(SITE, "_data", "transcripts")
 FILTERS = os.path.join(SITE, "_data", "filters.csv")
+INDEXES = os.path.join(SITE, "_data", "indexes")
 CLI = os.path.join(SITE, "tools", "transcript-prep", "cli.js")
 HEADER = ["speaker", "words", "tags", "timestamp"]
 W = "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}"
@@ -136,10 +138,12 @@ def read_rows(objectid):
 def write_rows(objectid, rows):
     os.makedirs(TRANSCRIPTS, exist_ok=True)
     with open(transcript_path(objectid), "w", newline="", encoding="utf-8") as handle:
-        writer = csv.DictWriter(handle, fieldnames=HEADER, extrasaction="ignore", lineterminator="\n")
+        # "terms" (the subject index) is optional and kept when a transcript has it
+        header = HEADER + (["terms"] if any(row.get("terms") for row in rows) else [])
+        writer = csv.DictWriter(handle, fieldnames=header, extrasaction="ignore", lineterminator="\n")
         writer.writeheader()
         for row in rows:
-            writer.writerow({name: row.get(name) or "" for name in HEADER})
+            writer.writerow({name: row.get(name) or "" for name in header})
 
 
 def escape_words(text):
@@ -249,6 +253,40 @@ def command_filters(args):
     print("Wrote %d topics to _data/filters.csv" % len(topics))
 
 
+def time_at(rows, index):
+    """The timestamp on a line, or the nearest earlier one, or ''."""
+    for n in range(min(index, len(rows) - 1), -1, -1):
+        stamp = (rows[n].get("timestamp") or "").strip().strip("[]").strip()
+        if stamp:
+            return stamp
+    return ""
+
+
+def command_index(args):
+    rows = read_rows(args.id)
+    with open(args.sections, encoding="utf-8") as handle:
+        sections = json.load(handle)
+    sections = sections.get("sections", sections) if isinstance(sections, dict) else sections
+    kept, skipped = {}, []
+    for item in sections:
+        start, title = item.get("start"), str(item.get("title", "")).strip()
+        if not isinstance(start, int) or start < 0 or start >= len(rows) or not title or start in kept:
+            skipped.append(item)
+            continue
+        kept[start] = (title, str(item.get("description", "")).strip())
+    path = os.path.join(INDEXES, args.id + ".csv")
+    if os.path.exists(path) and not args.overwrite:
+        sys.exit("%s already exists. Add --overwrite to replace it." % path)
+    os.makedirs(INDEXES, exist_ok=True)
+    with open(path, "w", newline="", encoding="utf-8") as handle:
+        writer = csv.writer(handle, lineterminator="\n")
+        writer.writerow(["time", "title", "description"])
+        for start in sorted(kept):
+            writer.writerow([time_at(rows, start), kept[start][0], kept[start][1]])
+    timed = any((row.get("timestamp") or "").strip() for row in rows)
+    print(json.dumps({"index": path, "sections": len(kept), "sections_skipped": skipped, "has_times": timed}, indent=1))
+
+
 def command_validate(args):
     topics = read_filters()
     known = {slug(tag) for tag in topics}
@@ -298,12 +336,16 @@ def main():
     filters_parser = commands.add_parser("filters")
     filters_parser.add_argument("topics")
     filters_parser.add_argument("--overwrite", action="store_true")
+    index_parser = commands.add_parser("index")
+    index_parser.add_argument("id")
+    index_parser.add_argument("sections")
+    index_parser.add_argument("--overwrite", action="store_true")
     commands.add_parser("validate")
     args = parser.parse_args()
     if args.command == "extract":
         sys.stdout.write(extract(args.file)[0])
     else:
-        {"rows": command_rows, "number": command_number, "apply": command_apply, "filters": command_filters, "validate": command_validate}[args.command](args)
+        {"rows": command_rows, "number": command_number, "apply": command_apply, "filters": command_filters, "index": command_index, "validate": command_validate}[args.command](args)
 
 
 if __name__ == "__main__":

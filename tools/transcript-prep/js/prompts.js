@@ -51,9 +51,28 @@
     }
   };
 
+  // sections for the interview's Index tab (_data/indexes/<objectid>.csv)
+  var SECTIONS = [
+    'divide the interview into sections for an index that a reader can scan before listening. Start a new section wherever the conversation moves to a new subject, usually every few minutes of talk (very roughly every 15 to 40 lines). For each section give:',
+    '- start: the number of the line where it begins.',
+    '- title: the subjects covered, as short phrases separated by semicolons (for example "Family homestead; riding stride saddle").',
+    '- description: two or three plain sentences in the third person summarising what is said, naming the people and places that come up. Summarise; do not quote.'
+  ].join('\n');
+
+  var SECTION_SCHEMA = {
+    type: 'array',
+    items: {
+      type: 'object',
+      properties: { start: { type: 'integer' }, title: { type: 'string' }, description: { type: 'string' } },
+      required: ['start', 'title', 'description'],
+      additionalProperties: false
+    }
+  };
+
   var DISCOVER = {
     system: SHARED,
-    user: function (interview, part) {
+    // sections: also ask for the index sections in the same reading
+    user: function (interview, part, sections) {
       return [
         'Read this ' + (part ? 'part of an ' : '') + 'interview and list the topics it covers, as a researcher would when first coding it.',
         '',
@@ -64,6 +83,7 @@
         '',
         'Aim for 6 to 14 topics. Prefer topics that another interview in the same collection might share over ones unique to a single anecdote. Leave out greetings, recording set-up and small talk.',
         'Also give a one- or two-sentence summary of the interview, and the names of the interviewee and interviewer if the text makes them clear (otherwise an empty string).',
+        sections ? '\nSeparately, ' + SECTIONS : '',
         '',
         '<interview id="' + interview.id + '">',
         part || interview.numbered,
@@ -93,6 +113,25 @@
       required: ['summary', 'interviewee', 'interviewer', 'topics'],
       additionalProperties: false
     }
+  };
+
+  DISCOVER.schemaWithSections = JSON.parse(JSON.stringify(DISCOVER.schema));
+  DISCOVER.schemaWithSections.properties.sections = SECTION_SCHEMA;
+  DISCOVER.schemaWithSections.required.push('sections');
+
+  // the index alone, for interviews whose topics have already been found
+  var INDEX = {
+    system: SHARED,
+    user: function (interview, part) {
+      return [
+        'Read this ' + (part ? 'part of an ' : '') + 'interview and ' + SECTIONS,
+        '',
+        '<interview id="' + interview.id + '">',
+        part || interview.numbered,
+        '</interview>'
+      ].join('\n');
+    },
+    schema: { type: 'object', properties: { sections: SECTION_SCHEMA }, required: ['sections'], additionalProperties: false }
   };
 
   var CONSOLIDATE = {
@@ -182,5 +221,5 @@
     }
   };
 
-  root.OHDPrompts = { format: FORMAT, discover: DISCOVER, consolidate: CONSOLIDATE, tag: TAG };
+  root.OHDPrompts = { format: FORMAT, discover: DISCOVER, index: INDEX, consolidate: CONSOLIDATE, tag: TAG };
 })(typeof window !== 'undefined' ? window : globalThis);

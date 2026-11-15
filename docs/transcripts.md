@@ -9,6 +9,22 @@ Open `tools/transcript-prep/index.html`, or run `python3 tools/transcript-prep/s
 from the site folder. See its `README.md`. In Claude Code, the `ohd-transcripts` skill
 does the same without an API key.
 
+## Interview index (`_data/indexes/<objectid>.csv`)
+
+An interview can have an index as well as, or instead of, a transcript: a list of its sections,
+each with the time it starts, a title and a description. With both, the interview page shows
+"Transcript" and "Index" tabs; with only an index, the index is shown on its own.
+
+| Column | What it holds |
+|---|---|
+| `time` | When the section starts, such as `0:14:02` (square brackets are allowed). With audio or video on the page it becomes a link that plays from there. May be blank. |
+| `title` | The subjects covered, for example `Packrats; Homesteading`. |
+| `description` | A few sentences on what is said. Shown when the title is selected. |
+
+The file is named after the interview's `objectid` (or its `object-transcript` value, if set).
+Transcript Prep drafts these when "Also write an index for each interview" is ticked in step 2;
+`_data/indexes/example.csv` is a sample.
+
 ## Interview page options (`_data/theme.yml`)
 
 | Option | What it does |

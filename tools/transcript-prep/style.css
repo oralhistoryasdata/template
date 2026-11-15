@@ -155,6 +155,20 @@ details .grid { margin-top: 0.6rem; align-items: end; }
 
 .foot { color: var(--muted); font-size: 0.88rem; padding-bottom: 2rem; }
 
+/* an interview's index */
+.index-edit > summary { color: var(--ink); }
+.section { display: grid; grid-template-columns: 6.5rem 5rem minmax(0, 1fr) auto; gap: 0.4rem 0.6rem; align-items: center;
+  padding: 0.55rem 0; border-bottom: 1px solid var(--wash); }
+.section .at { display: flex; align-items: center; gap: 0.35rem; font-weight: 400; color: var(--muted); font-size: 0.85rem; }
+.section .at input { width: 4rem; margin: 0; border: 1px solid var(--line); border-radius: 6px; padding: 0.3rem 0.4rem; background: var(--paper); }
+.section .when { color: var(--muted); font-size: 0.88rem; font-variant-numeric: tabular-nums; }
+.section input[type="text"] { font-weight: 600; }
+.section textarea { grid-column: 3 / 5; resize: vertical; font-size: 0.92rem; }
+@media (max-width: 40rem) {
+  .section { grid-template-columns: minmax(0, 1fr) auto; }
+  .section input[type="text"], .section textarea { grid-column: 1 / 3; }
+}
+
 /* a running job: the bar under the step buttons, and the list of interviews in the step */
 .save-status { border: 0; padding: 0.4rem 0.2rem; color: var(--muted); font-size: 0.88rem; text-decoration: underline dotted; text-underline-offset: 3px; }
 .save-status.bad { color: #a02622; }
