@@ -1,7 +1,9 @@
 /*
  * Talking to an AI model. One function, three wire formats:
  *
- *   OHDAI.call(settings, { system, user, schema, name }) -> Promise<object>   (the model's JSON answer)
+ *   OHDAI.call(settings, { system, user, schema, name, signal, onWait }) -> Promise<object>   (the model's JSON answer)
+ *     signal: an AbortSignal; aborting it rejects the call with an error whose .stopped is true
+ *     onWait(text): called when the service is busy and the request will be tried again
  *   OHDAI.listModels(settings) -> Promise<[model id]>
  *
  *   settings: { format: 'anthropic' | 'openai' | 'gemini', base, key, model }
@@ -40,9 +42,16 @@
 
   function hostOf(url) { try { return new URL(url).host; } catch (e) { return url; } }
 
+  function stopped() {
+    var error = AIError('Stopped.');
+    error.stopped = true;
+    return error;
+  }
+
   function viaRelay(url, options) {
     return fetch('/api/relay', {
       method: 'POST',
+      signal: options.signal,
       headers: { 'Content-Type': 'application/json', 'X-OHD-Prep': '1' },
       body: JSON.stringify({ url: url, method: options.method || 'GET', headers: options.headers || {}, body: options.body || null })
     });
@@ -52,6 +61,7 @@
     var host = hostOf(url);
     if (relay.available && relay.hosts[host]) return viaRelay(url, options);
     return fetch(url, options).catch(function (error) {
+      if (options.signal && options.signal.aborted) throw stopped();
       // a refused cross-site request looks like a network failure
       if (!relay.available) {
         throw AIError('Could not reach ' + host + '.',
@@ -60,19 +70,36 @@
       }
       relay.hosts[host] = true;
       return viaRelay(url, options);
+    }).catch(function (error) {
+      if (options.signal && options.signal.aborted) throw stopped();
+      throw error;
     });
   }
 
-  function wait(ms) { return new Promise(function (resolve) { setTimeout(resolve, ms); }); }
+  // resolves after ms, or rejects at once when the signal is aborted
+  function wait(ms, signal) {
+    return new Promise(function (resolve, reject) {
+      if (signal && signal.aborted) { reject(stopped()); return; }
+      var timer = setTimeout(done, ms);
+      function done() { if (signal) signal.removeEventListener('abort', halt); resolve(); }
+      function halt() { clearTimeout(timer); reject(stopped()); }
+      if (signal) signal.addEventListener('abort', halt);
+    });
+  }
 
   // POST JSON; waits and tries again when the service is busy or rate limited
-  function post(url, headers, body, attempt) {
+  function post(url, headers, body, request, attempt) {
     attempt = attempt || 1;
+    request = request || {};
     headers = Object.assign({ 'Content-Type': 'application/json' }, headers);
-    return send(url, { method: 'POST', headers: headers, body: JSON.stringify(body) }).then(function (response) {
+    return send(url, { method: 'POST', headers: headers, body: JSON.stringify(body), signal: request.signal }).then(function (response) {
       if ([429, 500, 502, 503, 504, 529].indexOf(response.status) > -1 && attempt < 5) {
-        var after = parseFloat(response.headers.get('retry-after')) || attempt * 6;
-        return wait(Math.min(after, 60) * 1000).then(function () { return post(url, headers, body, attempt + 1); });
+        var after = Math.min(parseFloat(response.headers.get('retry-after')) || attempt * 6, 60);
+        if (request.onWait) {
+          request.onWait((response.status === 429 ? 'The service is limiting how fast this key can be used' : 'The service is busy') +
+            '; trying again in ' + Math.round(after) + ' seconds (try ' + (attempt + 1) + ' of 5)');
+        }
+        return wait(after * 1000, request.signal).then(function () { return post(url, headers, body, request, attempt + 1); });
       }
       return response.text().then(function (text) {
         var data = null;
@@ -136,7 +163,7 @@
       body.fallbacks = 'default';
     }
 
-    return post(base + '/v1/messages', headers, body).then(function (result) {
+    return post(base + '/v1/messages', headers, body, request).then(function (result) {
       if (result.status === 400 && (useFallback || useSchema)) {
         if (useFallback) known.fallback = true; else known.schema = true;
         return anthropic(settings, request);
@@ -169,7 +196,7 @@
     if (level === 0) body.response_format = { type: 'json_schema', json_schema: { name: request.name || 'answer', strict: true, schema: request.schema } };
     if (level === 1) body.response_format = { type: 'json_object' };
 
-    return post(base + '/chat/completions', headers, body).then(function (result) {
+    return post(base + '/chat/completions', headers, body, request).then(function (result) {
       if ((result.status === 400 || result.status === 422) && level < 2) {
         plain[key] = level + 1;
         return openai(settings, request);
@@ -195,7 +222,7 @@
       contents: [{ role: 'user', parts: [{ text: withSchemaInPrompt(request.user, request.schema) }] }],
       generationConfig: { responseMimeType: 'application/json' }
     };
-    return post(base + '/models/' + encodeURIComponent(model) + ':generateContent', { 'x-goog-api-key': settings.key }, body).then(function (result) {
+    return post(base + '/models/' + encodeURIComponent(model) + ':generateContent', { 'x-goog-api-key': settings.key }, body, request).then(function (result) {
       if (!result.ok || !result.data) throw failure(result, settings);
       var candidate = (result.data.candidates || [])[0];
       if (!candidate) throw AIError('The model returned no answer.', JSON.stringify(result.data.promptFeedback || {}));
@@ -218,6 +245,7 @@
     return FORMATS[settings.format](settings, request).then(function (text) {
       var answer = readJson(text);
       if (answer && typeof answer === 'object') return answer;
+      if (request.signal && request.signal.aborted) throw stopped();
       if (!second) return call(settings, request, true);  // one more try for a malformed answer
       throw AIError('The model did not answer in the expected format.', String(text).slice(0, 300));
     });

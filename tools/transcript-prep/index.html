@@ -14,6 +14,7 @@
         <p class="lede">Turn interview transcripts into Oral History as Data files, then find and tag their topics.</p>
       </div>
       <div class="top-actions">
+        <button type="button" class="quiet save-status" id="save-status" title="How your work is saved" hidden></button>
         <button type="button" class="quiet" id="project-open">Open project</button>
         <button type="button" class="quiet" id="project-save">Save project</button>
         <input type="file" id="project-file" accept=".json" hidden>
@@ -25,7 +26,17 @@
       <button type="button" data-step="3"><b>3</b> Review topics</button>
       <button type="button" data-step="4"><b>4</b> Tag and export</button>
     </nav>
+    <div class="run-bar" id="run-bar" hidden>
+      <div class="wrap run-row">
+        <p class="run-text"><b id="run-name"></b> <span id="run-detail"></span></p>
+        <span class="run-time" id="run-time"></span>
+        <button type="button" class="small" id="run-stop">Stop</button>
+      </div>
+      <div class="wrap"><div class="bar" id="run-meter" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-labelledby="run-name"><span id="run-fill"></span></div></div>
+    </div>
   </header>
+
+  <dialog id="notice" class="notice-box" aria-labelledby="notice-title"><div id="notice-body"></div></dialog>
 
   <main class="wrap">
     <div id="message" class="message" role="status" aria-live="polite" hidden></div>
@@ -144,13 +155,14 @@
   </main>
 
   <footer class="wrap foot">
-    <p>Part of <a href="https://oralhistoryasdata.github.io/" target="_blank" rel="noopener">Oral History as Data</a>. This page runs in your browser. Transcript text leaves this computer only in steps 2 and 4, and only to the AI service you choose.</p>
+    <p>Part of <a href="https://oralhistoryasdata.github.io/" target="_blank" rel="noopener">Oral History as Data</a>. This page runs in your browser. Your work is saved in this browser, on this computer. Transcript text leaves this computer only when you run an AI step, and only to the AI service you choose.</p>
   </footer>
 
   <script src="js/parse.js"></script>
   <script src="js/readers.js"></script>
   <script src="js/prompts.js"></script>
   <script src="js/providers.js"></script>
+  <script src="js/store.js"></script>
   <script src="js/app.js"></script>
 </body>
 </html>

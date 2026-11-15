@@ -72,8 +72,16 @@ If a service cannot be reached from the page opened by double-click, start the t
 - **Up to 20 topics**, because the site has 20 topic colors. The order of the list sets the colors.
 - **Existing sites:** add your current transcripts (.csv) and `filters.csv` to re-tag them or
   to extend the topic list. "Keep tags already in the transcripts" preserves your own coding.
-- **Save project** writes everything (transcripts, topics, tags) to one file so you can stop
-  and come back.
+- **Your work is saved automatically** in the browser you are using, on that computer only.
+  Close the tab and it is there when you come back; the page asks whether to continue or start
+  fresh. It is not on a server and does not follow you to another browser. The API key is not
+  saved with it. "Saved in this browser" at the top of the page explains this and has
+  "Clear saved work" for shared computers.
+- **Save project** writes everything (transcripts, topics, tags) to one file, to move your work
+  to another computer or keep a backup. **Open project** reads it back.
+- **While the AI is working** a bar under the step buttons shows which interview and part it is
+  on, the time so far and a rough time left. **Stop** ends the job after the current request;
+  finished interviews are kept. Keep the tab open until it finishes.
 - The PDF reader (pdf.js) is loaded from cdnjs.cloudflare.com the first time you add a PDF.
 
 ## For developers
@@ -82,7 +90,8 @@ If a service cannot be reached from the page opened by double-click, start the t
 - `js/readers.js` — file formats to text, and the .zip writer.
 - `js/prompts.js` — the instructions and answer formats sent to the model.
 - `js/providers.js` — Anthropic, OpenAI-compatible and Gemini request formats.
-- `js/app.js` — the four steps.
+- `js/store.js` — keeping the work in the browser (IndexedDB).
+- `js/app.js` — the steps.
 - `serve.py` — the optional local helper (standard library only).
 
 The folder is listed under `exclude` in `_config.yml`, so it is not published with your site.

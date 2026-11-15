@@ -27,6 +27,9 @@
   };
   var busy = false;
   var uid = 0;
+  var current = null;   // the AI job that is running, if any (see startRun)
+  var store = { ready: false, available: true, failed: false, saved: null, timer: null };
+  var noticeSeen = false;
 
   /* ---------- small helpers ---------- */
 
@@ -259,7 +262,7 @@
   function saveSettings() {
     var copy = Object.assign({}, state.ai);
     if (!copy.remember) copy.key = '';
-    try { localStorage.setItem(SETTINGS_KEY, JSON.stringify({ ai: copy, target: state.target })); } catch (e) { /* private window */ }
+    try { localStorage.setItem(SETTINGS_KEY, JSON.stringify({ ai: copy, target: state.target, noticeSeen: noticeSeen })); } catch (e) { /* private window */ }
   }
 
   function loadSettings() {
@@ -267,6 +270,7 @@
       var saved = JSON.parse(localStorage.getItem(SETTINGS_KEY) || 'null');
       if (saved && saved.ai) Object.assign(state.ai, saved.ai);
       if (saved && saved.target) state.target = saved.target;
+      noticeSeen = !!(saved && saved.noticeSeen);
     } catch (e) { /* nothing saved */ }
     if (!state.ai.base) applyPreset(state.ai.preset);
   }
@@ -344,53 +348,179 @@
     });
   }
 
-  /* ---------- progress ---------- */
+  /* ---------- a running job ---------- */
 
-  function Progress(box, total) {
-    box.hidden = false;
-    box.textContent = '';
-    var fill = el('span');
-    var label = el('div');
-    var log = el('ul');
-    box.appendChild(el('div', { class: 'bar' }, fill));
-    box.appendChild(label);
-    box.appendChild(log);
-    var done = 0;
-    return {
-      now: function (text) { label.textContent = text; },
-      tick: function () { done++; fill.style.width = Math.round((done / total) * 100) + '%'; },
-      note: function (text, bad) { log.appendChild(el('li', { class: bad ? 'bad' : '', text: text })); }
-    };
+  function clock(ms) {
+    var seconds = Math.max(0, Math.round(ms / 1000));
+    return Math.floor(seconds / 60) + ':' + ('0' + (seconds % 60)).slice(-2);
   }
 
-  // run jobs one after another; a failed job is noted and the rest carry on
-  function inTurn(items, work) {
+  function remaining(ms) {
+    if (ms < 50000) return 'less than a minute left';
+    var minutes = Math.round(ms / 60000);
+    return minutes < 90 ? 'about ' + minutes + ' min left' : 'about ' + (Math.round(minutes / 6) / 10) + ' hours left';
+  }
+
+  /**
+   * One AI job (finding topics, tagging ...). Progress is counted in requests, which are
+   * known before the job starts, and is shown in two places: the bar under the step
+   * buttons, visible from anywhere on the page, and a list of interviews in the step.
+   *
+   *   options: { name, step, box, plan: [{ file, count }], extra }
+   *     count: the requests this interview needs; extra: requests made after the interviews
+   */
+  function startRun(options) {
+    var plan = options.plan;
+    var total = plan.reduce(function (n, entry) { return n + entry.count; }, 0) + (options.extra || 0);
+    var controller = typeof AbortController === 'undefined' ? null : new AbortController();
+    var began = Date.now(), done = 0, reached = 0, detail = '', waiting = '';
+    var title = document.title;
+
+    var box = options.box;
+    box.hidden = false;
+    box.textContent = '';
+    var list = el('ul', { class: 'run-list' });
+    var summary = el('p', { class: 'run-summary' });
+    var items = {};
+    plan.forEach(function (entry) {
+      var status = el('span', { class: 'state', text: 'Waiting' });
+      var item = el('li', {}, el('b', { text: entry.file.name }), status);
+      items[entry.file.uid] = { item: item, status: status, count: entry.count, used: 0, begun: false, closed: false };
+      list.appendChild(item);
+    });
+    box.appendChild(summary);
+    box.appendChild(list);
+
+    function draw() {
+      var share = total ? Math.min(1, done / total) : 0;
+      $('run-fill').style.width = (share * 100).toFixed(1) + '%';
+      $('run-meter').setAttribute('aria-valuenow', String(Math.round(share * 100)));
+      $('run-name').textContent = options.name;
+      $('run-detail').textContent = waiting || detail;
+      var spent = Date.now() - began;
+      var left = done > 1 && done < total && !run.stopped ? ' · ' + remaining((spent / done) * (total - done)) : '';
+      $('run-time').textContent = clock(spent) + left;
+      document.title = '(' + Math.round(share * 100) + '%) ' + title;
+    }
+
+    function set(file, text, kind) {
+      var entry = items[file.uid];
+      if (!entry) return;
+      entry.status.textContent = text;
+      entry.item.className = kind || '';
+    }
+
+    var run = {
+      step: options.step,
+      signal: controller ? controller.signal : undefined,
+      stopped: false,
+      // about to send request n (from 0) for this interview
+      begin: function (file, n, verb) {
+        var entry = items[file.uid];
+        if (entry && !entry.begun) { entry.begun = true; reached++; }
+        var part = entry && entry.count > 1 ? ', part ' + (n + 1) + ' of ' + entry.count : '';
+        waiting = '';
+        detail = 'Interview ' + reached + ' of ' + plan.length + ' · ' + file.name + part;
+        set(file, verb + (part ? part.slice(1) : '') + '...', 'now');
+        draw();
+      },
+      // a request came back
+      tick: function (file) {
+        done++;
+        if (file && items[file.uid]) items[file.uid].used++;
+        waiting = '';
+        draw();
+      },
+      // this interview is finished, well or badly; requests it will not make count as done
+      close: function (file, text, bad) {
+        var entry = items[file.uid];
+        if (entry && !entry.closed) { entry.closed = true; done += entry.count - entry.used; entry.used = entry.count; }
+        set(file, text, bad ? 'bad' : 'done');
+        draw();
+      },
+      // work after the interviews, such as combining their topics
+      phase: function (text) { waiting = ''; detail = text; draw(); },
+      wait: function (text) { waiting = text; draw(); },
+      stop: function () {
+        if (run.stopped) return;
+        run.stopped = true;
+        detail = 'Stopping...';
+        waiting = '';
+        $('run-stop').disabled = true;
+        draw();
+        if (controller) controller.abort();
+      },
+      end: function (text, bad) {
+        clearInterval(timer);
+        plan.forEach(function (entry) {
+          var known = items[entry.file.uid];
+          if (!known.closed) set(entry.file, known.begun ? 'Not finished' : 'Not started', 'left');
+        });
+        summary.textContent = text + ' (' + clock(Date.now() - began) + ')';
+        summary.className = 'run-summary' + (bad ? ' bad' : '');
+        document.title = title;
+        $('run-bar').hidden = true;
+        current = null;
+        setBusy(false);
+        saveNow();
+      }
+    };
+
+    var timer = setInterval(draw, 1000);
+    current = run;
+    $('run-stop').disabled = false;
+    $('run-bar').hidden = false;
+    setBusy(true);
+    draw();
+    return run;
+  }
+
+  // one request to the model, as part of a run
+  function ask(run, request) {
+    request.signal = run.signal;
+    request.onWait = run.wait;
+    return OHDAI.call(state.ai, request);
+  }
+
+  // run jobs one after another; a failed job is noted and the rest carry on, until stopped
+  function inTurn(items, work, run) {
     var failed = 0;
     return items.reduce(function (chain, item) {
-      return chain.then(function () { return work(item); }).catch(function (error) { failed++; return work.failed(item, error); });
+      return chain.then(function () {
+        if (run.stopped) return null;
+        return work(item).catch(function (error) {
+          if (run.stopped || error.stopped) return null;
+          failed++;
+          return work.failed(item, error);
+        });
+      });
     }, Promise.resolve()).then(function () { return failed; });
   }
 
+  // while a job runs, the things it is reading must not change under it
   function setBusy(on) {
     busy = on;
-    ['discover', 'tag-all'].forEach(function (id) { $(id).disabled = on; });
+    ['discover', 'tag-all', 'project-open', 'files', 'filters-file', 'ai-load'].forEach(function (id) { $(id).disabled = on; });
+    ['file-list', 'topic-list', 'tagged-list', 'ai-panel'].forEach(function (id) { $(id).inert = on; $(id).classList.toggle('held', on); });
+    $('topic-add').disabled = on || state.topics.length >= MAX_TOPICS;
+    markSteps();
   }
 
   /* ---------- step 2: find topics ---------- */
 
-  function discoverOne(file, progress) {
-    var chunks = parts(file, 0);
+  function discoverOne(file, chunks, run) {
     var found = { summary: '', interviewee: '', interviewer: '', topics: [] };
     return chunks.reduce(function (chain, chunk, n) {
       return chain.then(function () {
-        progress.now('Reading ' + file.name + (chunks.length > 1 ? ' (part ' + (n + 1) + ' of ' + chunks.length + ')' : '') + '...');
-        return OHDAI.call(state.ai, {
+        run.begin(file, n, 'Reading');
+        return ask(run, {
           system: OHDPrompts.discover.system,
           user: OHDPrompts.discover.user({ id: file.id }, chunk.text),
           schema: OHDPrompts.discover.schema,
           name: 'interview_topics'
         });
       }).then(function (answer) {
+        run.tick(file);
         if (!found.summary && answer.summary) found.summary = String(answer.summary);
         if (!found.interviewee && answer.interviewee) found.interviewee = String(answer.interviewee);
         if (!found.interviewer && answer.interviewer) found.interviewer = String(answer.interviewer);
@@ -412,13 +542,13 @@
     });
   }
 
-  function consolidate(keep) {
+  function consolidate(keep, run) {
     var listing = readyFiles().filter(function (file) { return file.candidates && file.candidates.length; }).map(function (file) {
       return 'Interview ' + file.id + (file.meta.summary ? ' - ' + file.meta.summary : '') + '\n' +
         file.candidates.map(function (t) { return '- ' + t.name + ' (' + t.lines + ' lines): ' + t.description; }).join('\n');
     }).join('\n\n');
     if (!listing) return Promise.reject(new Error('No topics were found in any interview, so there is nothing to combine.'));
-    return OHDAI.call(state.ai, {
+    return ask(run, {
       system: OHDPrompts.consolidate.system,
       user: OHDPrompts.consolidate.user(listing, state.target, keep),
       schema: OHDPrompts.consolidate.schema,
@@ -442,31 +572,36 @@
     if (busy || !connectionReady()) return;
     var files = readyFiles();
     if (!files.length) { say('Add at least one transcript first.'); go(1); return; }
-    var todo = files.filter(function (file) { return !file.candidates; });
     var keep = state.topics.filter(function (topic) { return topic.kept; });
-    var progress = Progress($('discover-progress'), todo.length + 1);
-    setBusy(true);
-    var work = function (file) {
-      return discoverOne(file, progress).then(function () {
-        progress.tick();
-        progress.note(file.name + ': ' + plural(file.candidates.length, 'topic'));
+    var plan = files.filter(function (file) { return !file.candidates; }).map(function (file) {
+      var chunks = parts(file, 0);
+      return { file: file, chunks: chunks, count: chunks.length };
+    });
+    var run = startRun({ name: 'Finding topics', step: 2, box: $('discover-progress'), plan: plan, extra: 1 });
+    var work = function (entry) {
+      return discoverOne(entry.file, entry.chunks, run).then(function () {
+        run.close(entry.file, plural(entry.file.candidates.length, 'topic') + ' found');
+        touch();
       });
     };
-    work.failed = function (file, error) {
-      progress.tick();
-      progress.note(file.name + ': ' + (error.message || error) + (error.detail ? ' ' + error.detail : ''), true);
+    work.failed = function (entry, error) {
+      run.close(entry.file, (error.message || String(error)) + (error.detail ? ' ' + error.detail : ''), true);
     };
-    inTurn(todo, work).then(function (failed) {
-      if (failed === todo.length && todo.length) throw new Error('None of the interviews could be read by the model. The first problem is listed below.');
-      progress.now('Combining into one list of about ' + state.target + ' topics...');
-      return consolidate(keep).then(function () {
-        progress.tick();
-        progress.now('Done.');
-        setBusy(false);
+    inTurn(plan, work, run).then(function (failed) {
+      if (run.stopped) { run.end('Stopped. The interviews already read are kept; press "Find topics" to carry on.'); return null; }
+      if (failed === plan.length && plan.length) throw new Error('None of the interviews could be read by the model. The reason is listed beside each one below.');
+      run.phase('Combining what was found into one list of about ' + state.target + ' topics');
+      return consolidate(keep, run).then(function () {
+        run.tick();
+        run.end('Done.');
         say(plural(state.topics.length, 'topic') + ' proposed. Review them before tagging.' + (failed ? ' ' + plural(failed, 'interview') + ' could not be read; run this step again to retry them.' : ''), '', true);
         go(3);
       });
-    }).catch(function (error) { setBusy(false); progress.now('Stopped.'); fail(error); });
+    }).catch(function (error) {
+      if (run.stopped || error.stopped) { run.end('Stopped. The interviews already read are kept; press "Find topics" to carry on.'); return; }
+      run.end('Stopped because of a problem.', true);
+      fail(error);
+    });
   }
 
   function loadFilters(file) {
@@ -526,7 +661,7 @@
     });
     if (!state.topics.length) list.appendChild(el('p', { class: 'hint', text: 'No topics yet. Find them in step 2, load a filters.csv there, or add your own here.' }));
     $('topic-count').textContent = plural(state.topics.length, 'topic') + ' of at most ' + MAX_TOPICS;
-    $('topic-add').disabled = state.topics.length >= MAX_TOPICS;
+    $('topic-add').disabled = busy || state.topics.length >= MAX_TOPICS;
   }
 
   // keep tags already on rows in step when a topic is renamed or deleted
@@ -570,7 +705,7 @@
     return applied;
   }
 
-  function tagOne(file, progress, keepExisting) {
+  function tagOne(file, chunks, run, keepExisting) {
     var known = {};
     state.topics.forEach(function (topic) { known[tagSlug(topic.tag)] = true; });
     var sets = file.parsed.rows.map(function (row) {
@@ -578,17 +713,16 @@
       if (keepExisting) rowTags(row).forEach(function (tag) { if (known[tagSlug(tag)]) set[tagSlug(tag)] = true; });
       return set;
     });
-    var chunks = parts(file, 4);
     return chunks.reduce(function (chain, chunk, n) {
       return chain.then(function () {
-        progress.now('Tagging ' + file.name + (chunks.length > 1 ? ' (part ' + (n + 1) + ' of ' + chunks.length + ')' : '') + '...');
-        return OHDAI.call(state.ai, {
+        run.begin(file, n, 'Tagging');
+        return ask(run, {
           system: OHDPrompts.tag.system,
           user: OHDPrompts.tag.user({ id: file.id }, chunk.text, state.topics),
           schema: OHDPrompts.tag.schema,
           name: 'tagged_passages'
         });
-      }).then(function (answer) { applyRanges(file, answer.ranges, chunk.first, chunk.last, sets); });
+      }).then(function (answer) { run.tick(file); applyRanges(file, answer.ranges, chunk.first, chunk.last, sets); });
     }, Promise.resolve()).then(function () {
       file.parsed.rows.forEach(function (row, i) { setRowTags(row, sets[i]); });
       file.tagged = true;
@@ -601,23 +735,26 @@
     if (!state.topics.length) { say('There are no topics to tag with yet.'); go(3); return; }
     var files = readyFiles();
     var keep = $('keep-tags').checked;
-    var progress = Progress($('tag-progress'), files.length);
-    setBusy(true);
-    var work = function (file) {
-      return tagOne(file, progress, keep).then(function () {
-        progress.tick();
+    var plan = files.map(function (file) {
+      var chunks = parts(file, 4);
+      return { file: file, chunks: chunks, count: chunks.length };
+    });
+    var run = startRun({ name: 'Tagging', step: 4, box: $('tag-progress'), plan: plan });
+    var work = function (entry) {
+      var file = entry.file;
+      return tagOne(file, entry.chunks, run, keep).then(function () {
         var tagged = file.parsed.rows.filter(function (row) { return row.tags; }).length;
-        progress.note(file.name + ': ' + tagged + ' of ' + plural(file.parsed.rows.length, 'line') + ' tagged');
+        run.close(file, tagged + ' of ' + plural(file.parsed.rows.length, 'line') + ' tagged');
+        touch();
         renderTagged();
       });
     };
-    work.failed = function (file, error) {
-      progress.tick();
-      progress.note(file.name + ': ' + (error.message || error) + (error.detail ? ' ' + error.detail : ''), true);
+    work.failed = function (entry, error) {
+      run.close(entry.file, (error.message || String(error)) + (error.detail ? ' ' + error.detail : ''), true);
     };
-    inTurn(files, work).then(function (failed) {
-      setBusy(false);
-      progress.now(failed ? 'Finished, with ' + plural(failed, 'interview') + ' not tagged. Press "Tag all interviews" to try again.' : 'Done. Look over the results below, then export.');
+    inTurn(plan, work, run).then(function (failed) {
+      if (run.stopped) run.end('Stopped. Interviews already tagged are kept. "Tag all interviews" starts again from the first.');
+      else run.end(failed ? 'Finished, with ' + plural(failed, 'interview') + ' not tagged. Press "Tag all interviews" to try again.' : 'Done. Look over the results below, then export.', failed > 0);
       renderTagged();
     });
   }
@@ -772,20 +909,129 @@
       }).catch(fail);
   }
 
-  /* ---------- project file ---------- */
+  /* ---------- keeping work: in this browser, and as a project file ---------- */
+
+  function projectData() {
+    return { app: 'ohd-transcript-prep', version: 2, step: state.step, topics: state.topics, target: state.target, files: state.files.filter(ready) };
+  }
+
+  function hasWork(project) {
+    return !!(project && (((project.files || []).length) || ((project.topics || []).length)));
+  }
+
+  function restore(project) {
+    state.topics = project.topics || [];
+    state.target = project.target || state.target;
+    state.files = (project.files || []).map(function (f) { f.uid = ++uid; return f; });
+    state.step = [1, 2, 3, 4].indexOf(project.step) > -1 ? project.step : 1;
+  }
+
+  function showSaved() {
+    var text = 'Saves automatically';
+    if (!store.available) text = 'Not saved automatically';
+    else if (store.failed) text = 'Could not save in this browser';
+    else if (store.saved) text = 'Saved in this browser at ' + store.saved.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+    var button = $('save-status');
+    button.textContent = text;
+    button.classList.toggle('bad', !store.available || store.failed);
+    button.hidden = false;
+  }
+
+  function saveNow() {
+    clearTimeout(store.timer);
+    store.timer = null;
+    if (!store.ready || !store.available) return Promise.resolve();
+    var data;
+    try { data = JSON.parse(JSON.stringify(projectData())); } catch (error) { return Promise.resolve(); }
+    return OHDStore.save(data).then(function (when) { store.saved = when; store.failed = false; }, function () { store.failed = true; }).then(showSaved);
+  }
+
+  // something changed: save shortly, once things have settled
+  function touch() {
+    if (!store.ready || !store.available) return;
+    clearTimeout(store.timer);
+    store.timer = setTimeout(saveNow, 1200);
+  }
+
+  function startFresh() {
+    clearTimeout(store.timer);
+    state.files = [];
+    state.topics = [];
+    state.step = 1;
+    store.saved = null;
+    return OHDStore.clear().then(function () { showSaved(); render(); });
+  }
+
+  /**
+   * The notice about how work is kept.
+   *   'resume': saved work was found when the page opened; continue with it or start fresh
+   *   'about' : how saving works (first visit, or from the status in the header)
+   */
+  function notice(kind, found) {
+    var dialog = $('notice'), body = $('notice-body');
+    body.textContent = '';
+    var close = function () { if (dialog.close) dialog.close(); else dialog.removeAttribute('open'); };
+    var buttons = el('div', { class: 'next-row' });
+    dialog.oncancel = null;
+
+    if (kind === 'resume') {
+      var project = found.project;
+      var resume = function () { restore(project); store.saved = found.saved; store.ready = true; showSaved(); close(); render(); };
+      dialog.oncancel = resume;   // Escape keeps the work
+      body.appendChild(el('h2', { id: 'notice-title', text: 'Welcome back' }));
+      body.appendChild(el('p', { text: 'This browser has your work from ' + found.saved.toLocaleString([], { dateStyle: 'long', timeStyle: 'short' }) + ': ' +
+        plural((project.files || []).length, 'interview') + ' and ' + plural((project.topics || []).length, 'topic') + '.' }));
+      body.appendChild(el('p', { class: 'hint', text: 'Work is saved automatically in this browser, on this computer only. Use "Save project" for a copy you can move or back up.' }));
+      buttons.appendChild(el('button', { type: 'button', text: 'Start fresh', onclick: function () {
+        if (!window.confirm('Start fresh? The saved work in this browser will be removed. This cannot be undone.')) return;
+        store.ready = true;
+        startFresh().then(close);
+      } }));
+      buttons.appendChild(el('button', { type: 'button', class: 'primary', autofocus: true, text: 'Continue', onclick: resume }));
+    } else {
+      body.appendChild(el('h2', { id: 'notice-title', text: 'How your work is saved' }));
+      var points = store.available ? [
+        ['Saved as you go.', 'Your work is saved automatically in this browser, on this computer. You can close the tab or the browser and pick up where you left off.'],
+        ['Only here.', 'It is not stored on any server and will not appear in another browser or on another computer. To move it or keep a backup, use "Save project": it downloads one file that "Open project" reads back in.'],
+        ['While the AI is working, keep this tab open.', 'Finding topics and tagging can take several minutes. If the tab is closed part-way, the interviews already finished are kept and the rest can be run again.'],
+        ['What leaves this computer.', 'The text of your transcripts is sent only when you run an AI step, and only to the service you choose. Your API key is not saved with your work.'],
+        ['On a shared computer,', 'clear your saved work when you finish: open this notice from "Saved in this browser" at the top of the page and choose "Clear saved work".']
+      ] : [
+        ['This browser is not letting the page save.', 'That happens in a private window or when site storage is blocked. Your work stays only while this tab is open.'],
+        ['To keep your work,', 'use "Save project" before you close the tab: it downloads one file that "Open project" reads back in.'],
+        ['While the AI is working, keep this tab open.', 'Finding topics and tagging can take several minutes.'],
+        ['What leaves this computer.', 'The text of your transcripts is sent only when you run an AI step, and only to the service you choose.']
+      ];
+      var list = el('ul', { class: 'points' });
+      points.forEach(function (point) { list.appendChild(el('li', {}, el('b', { text: point[0] }), ' ' + point[1])); });
+      body.appendChild(list);
+      if (store.available && hasWork(projectData())) {
+        buttons.appendChild(el('button', { type: 'button', class: 'danger', disabled: busy, text: 'Clear saved work', onclick: function () {
+          if (!window.confirm('Clear your saved work? Every transcript and topic in this page will be removed. This cannot be undone.')) return;
+          startFresh().then(close);
+        } }));
+      }
+      buttons.appendChild(el('span', { class: 'grow' }));
+      buttons.appendChild(el('button', { type: 'button', class: 'primary', autofocus: true, text: 'OK', onclick: function () {
+        if (!noticeSeen) { noticeSeen = true; saveSettings(); }
+        close();
+      } }));
+    }
+    body.appendChild(buttons);
+    if (dialog.open) return;
+    if (dialog.showModal) dialog.showModal(); else dialog.setAttribute('open', '');
+  }
 
   function saveProject() {
-    var project = { app: 'ohd-transcript-prep', version: 1, topics: state.topics, target: state.target, files: state.files.filter(ready) };
-    download('transcript-prep-project.json', new Blob([JSON.stringify(project)], { type: 'application/json' }));
+    download('transcript-prep-project.json', new Blob([JSON.stringify(projectData())], { type: 'application/json' }));
   }
 
   function openProject(file) {
     file.text().then(function (text) {
       var project = JSON.parse(text);
       if (project.app !== 'ohd-transcript-prep') throw new Error('That is not a Transcript Prep project file.');
-      state.topics = project.topics || [];
-      state.target = project.target || state.target;
-      state.files = (project.files || []).map(function (f) { f.uid = ++uid; return f; });
+      if (hasWork(projectData()) && !window.confirm('Open this project? It replaces the work now in this page.')) return;
+      restore(project);
       say('Project opened.', '', true);
       render();
     }).catch(fail);
@@ -799,7 +1045,15 @@
     window.scrollTo(0, 0);
   }
 
+  // the step a job is running in shows that it is working, whichever step is on screen
+  function markSteps() {
+    Array.prototype.forEach.call(document.querySelectorAll('.steps button'), function (button) {
+      button.classList.toggle('working', !!current && current.step === parseInt(button.dataset.step, 10));
+    });
+  }
+
   function render() {
+    touch();
     [1, 2, 3, 4].forEach(function (n) { $('step-' + n).hidden = n !== state.step; });
     var done = { 1: readyFiles().length > 0, 2: state.topics.length > 0, 3: state.topics.length > 0, 4: readyFiles().some(function (f) { return f.tagged; }) };
     Array.prototype.forEach.call(document.querySelectorAll('.steps button'), function (button) {
@@ -813,6 +1067,7 @@
     if (state.step === 2) renderConnection();
     if (state.step === 3) renderTopics();
     if (state.step === 4) renderTagged();
+    markSteps();
   }
 
   function start() {
@@ -881,10 +1136,29 @@
     $('project-file').addEventListener('change', function (event) { if (event.target.files[0]) openProject(event.target.files[0]); event.target.value = ''; });
 
     window.addEventListener('resize', drawStrips);
-    window.addEventListener('beforeunload', function (event) { if (state.files.length) { event.preventDefault(); event.returnValue = ''; } });
+    $('run-stop').addEventListener('click', function () { if (current) current.stop(); });
+    $('save-status').addEventListener('click', function () { notice('about'); });
+
+    // any edit or button press may have changed the work; save shortly afterwards
+    document.addEventListener('change', touch, true);
+    document.addEventListener('click', touch, true);
+    document.addEventListener('visibilitychange', function () { if (document.hidden && store.timer) saveNow(); });
+    window.addEventListener('beforeunload', function (event) {
+      if (busy || (!store.available && state.files.length)) { event.preventDefault(); event.returnValue = ''; }
+    });
 
     OHDAI.findRelay().then(function (info) { state.site = info; render(); });
     render();
+
+    OHDStore.available().then(function (ok) {
+      store.available = ok;
+      return ok ? OHDStore.load() : null;
+    }).then(function (found) {
+      if (found && hasWork(found.project)) { notice('resume', found); return; }
+      store.ready = true;
+      showSaved();
+      if (!noticeSeen || !store.available) notice('about');
+    });
   }
 
   // for tests
