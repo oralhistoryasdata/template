@@ -8,12 +8,16 @@ A small tool for getting interviews into an Oral History as Data (OHD) site:
    10-20 of them.
 3. **Tag** each interview with those topics, line by line.
 
+4. Optionally, build a **subject index**: the specific people, places, organizations, events,
+   tools and practices that come up, gathered under the headings a reader would look for.
+5. **Export** the files.
+
 Along the way it can also draft an **index** for each interview (the "Index" tab on its page:
 sections with a title, a description and the time each starts).
 
-The result is the set of files the interview pages and the Visualization page read:
-`_data/transcripts/<objectid>.csv`, `_data/filters.csv` and, if asked for,
-`_data/indexes/<objectid>.csv`.
+The result is the set of files the site reads: `_data/transcripts/<objectid>.csv`,
+`_data/filters.csv` and, if asked for, `_data/indexes/<objectid>.csv` and
+`_data/subject-map.csv`.
 
 ## Use it
 
@@ -34,7 +38,7 @@ topics.
 
 ## The AI connection
 
-Steps 2 and 4 send the text of your transcripts to the AI service you choose, using your
+Steps 2, 4 and 5 send the text of your transcripts to the AI service you choose, using your
 own key. Before you do, check that this is allowed for your interviews (restrictions,
 consent, sensitive content). Services may charge for use; the page shows roughly how much
 text will be sent.
@@ -72,6 +76,33 @@ If a service cannot be reached from the page opened by double-click, start the t
   sample and gets back the pattern (which speaker labels, timestamps or not); the splitting
   itself is done by the page.
 
+## Topics and subjects
+
+They are two different finding aids, and a site can have either or both.
+
+- **Topics** (steps 2 to 4, `filters.csv`) are up to 20 broad themes. Each has a color, and they
+  drive the topic bar on interview pages and the Visualization page.
+- **Subjects** (step 5, `subject-map.csv`) are as many specific things as the interviews name,
+  in categories. A subject gathers other names under it: "Alcohol" can include whiskey,
+  moonshine and drinking. They drive the Subject Index page and the "In this interview" list.
+
+In step 5 the model first lists the things each interview names, with line numbers, then
+gathers all the names into subjects and categories. You then review the list. Each subject
+shows how many lines it finds, and "lines" opens them. A line belongs to a subject when it
+holds the subject's name or any name under "Also includes", as a whole word, in any letter
+case, with or without a plural ending; or when the model marked the line as being about it.
+
+- **Also includes** takes names separated by `|`. A name with a leading minus leaves a phrase
+  out, matched exactly as typed: `British` with `England | -British Columbia` skips lines
+  where "British" occurs only in "British Columbia".
+- A note in brackets is shown but not matched: `Boise (Ada County)` finds "Boise".
+- **Fold into** joins a subject to another, with everything it includes.
+- You can skip the AI: "Start from an existing subject-map.csv", or add categories and
+  subjects by hand, and the counts come from the words of the transcripts alone.
+
+Export writes `subject-map.csv` (columns `domain,tag,group,terms`) and adds a `terms` column
+to each transcript, listing the subjects of each line.
+
 ## Good to know
 
 - **Scanned PDFs** need a text layer (OCR). If a PDF has little or no text, the page says so.
@@ -96,7 +127,10 @@ If a service cannot be reached from the page opened by double-click, start the t
 
 - `js/parse.js` — text to rows, by rule; no browser APIs. `node cli.js file.txt` runs it.
 - `js/readers.js` — file formats to text, and the .zip writer.
+- `js/concepts.js` — the subject index: which lines belong to which subject, and the
+  `subject-map.csv` format. The rules match `_plugins/subject_map_index.rb`. No browser APIs.
 - `js/prompts.js` — the instructions and answer formats sent to the model.
+- `node test.js` checks `parse.js` and `concepts.js`.
 - `js/providers.js` — Anthropic, OpenAI-compatible and Gemini request formats.
 - `js/store.js` — keeping the work in the browser (IndexedDB).
 - `js/app.js` — the steps.

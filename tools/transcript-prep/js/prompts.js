@@ -221,5 +221,97 @@
     }
   };
 
-  root.OHDPrompts = { format: FORMAT, discover: DISCOVER, index: INDEX, consolidate: CONSOLIDATE, tag: TAG };
+  /* ---------- the subject index ---------- */
+
+  var KINDS = ['person', 'place', 'organization', 'event', 'thing', 'practice', 'work', 'idea'];
+
+  var MENTIONS = {
+    system: SHARED,
+    user: function (interview, part) {
+      return [
+        'List the specific things that this ' + (part ? 'part of an ' : '') + 'interview names or plainly talks about, for a subject index of the whole collection: the kind of index found at the back of a book, where a reader looks up a person, a place or a thing and finds every passage on it.',
+        '',
+        'Include people (other than the two speakers themselves), places, organizations and businesses, events and periods, objects, tools and technologies, practices and activities, works (books, songs, films, software), and conditions or ideas that are discussed (for example "alcoholism", "homesteading", "revision").',
+        'Leave out words too general to look up ("house", "work", "time") and things that are only named in a list with nothing said about them.',
+        '',
+        'For each give:',
+        '- name: the form a reader would look up. The fullest name the text supports ("Axel Anderson", not "Axel"); singular; lower case unless it is a proper name.',
+        '- kind: one of ' + KINDS.join(', ') + '.',
+        '- lines: the numbers of the lines where it is mentioned or discussed. Include a line that is plainly about it even when the word itself is not used there.',
+        '',
+        'Give the same thing one name throughout, whatever the speakers call it from line to line. Aim for the things most worth finding, usually 15 to 50 here.',
+        '',
+        '<interview id="' + interview.id + '">',
+        part || interview.numbered,
+        '</interview>'
+      ].join('\n');
+    },
+    schema: {
+      type: 'object',
+      properties: {
+        mentions: {
+          type: 'array',
+          items: {
+            type: 'object',
+            properties: { name: { type: 'string' }, kind: { type: 'string', enum: KINDS }, lines: { type: 'array', items: { type: 'integer' } } },
+            required: ['name', 'kind', 'lines'],
+            additionalProperties: false
+          }
+        }
+      },
+      required: ['mentions'],
+      additionalProperties: false
+    }
+  };
+
+  var THESAURUS = {
+    system: 'You are helping an oral history project build the subject index for a public web exhibit of its interviews. Answer only with the JSON object described.',
+    // names: "- name [kind], N lines in M interviews" lines; known: categories already made from earlier names
+    user: function (names, known) {
+      return [
+        'Below are names of things found across the interviews of one collection, with how often each comes up. Organise them into a subject index.',
+        '',
+        '1. Fold together names for the same thing: spelling variants, nicknames, short and full forms. Choose the best one as the label and list the others under "includes".',
+        '2. Fold narrower things into a broader heading where a reader would look for them together, and list them under "includes": for example "Alcohol" with whiskey, moonshine, drinking, saloons; "Addiction" with alcoholism and drug use. You may write a heading of your own for this. Keep a thing as its own term when it comes up often enough to be looked up on its own.',
+        '3. Sort the terms into categories a reader can browse, such as People, Places, Organizations, Events, Work, Tools and technology, Home and family. Use between 4 and 12 categories and name them for this collection.',
+        '',
+        'Write every name under "includes" exactly as it is given below, so that it can be found in the transcripts. Leave out names that are too general to be useful.',
+        'Give a definition (one short sentence) only where a reader today would need one, such as an unfamiliar term, a local nickname or an abbreviation; otherwise an empty string.',
+        known && known.length ? '\nThese categories already exist from names sorted earlier. Use them where they fit, and add others if needed: ' + known.join('; ') + '.' : '',
+        '',
+        '<names>',
+        names,
+        '</names>'
+      ].join('\n');
+    },
+    schema: {
+      type: 'object',
+      properties: {
+        categories: {
+          type: 'array',
+          items: {
+            type: 'object',
+            properties: {
+              category: { type: 'string' },
+              terms: {
+                type: 'array',
+                items: {
+                  type: 'object',
+                  properties: { label: { type: 'string' }, includes: { type: 'array', items: { type: 'string' } }, definition: { type: 'string' } },
+                  required: ['label', 'includes', 'definition'],
+                  additionalProperties: false
+                }
+              }
+            },
+            required: ['category', 'terms'],
+            additionalProperties: false
+          }
+        }
+      },
+      required: ['categories'],
+      additionalProperties: false
+    }
+  };
+
+  root.OHDPrompts = { format: FORMAT, discover: DISCOVER, index: INDEX, consolidate: CONSOLIDATE, tag: TAG, mentions: MENTIONS, thesaurus: THESAURUS, kinds: KINDS };
 })(typeof window !== 'undefined' ? window : globalThis);

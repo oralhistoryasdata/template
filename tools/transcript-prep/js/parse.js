@@ -315,7 +315,7 @@
   function csvToRows(text) {
     var records = parseCsv(text);
     var header = (records.shift() || []).map(function (name) { return name.trim().toLowerCase(); });
-    var at = { speaker: header.indexOf('speaker'), words: header.indexOf('words'), tags: header.indexOf('tags'), timestamp: header.indexOf('timestamp') };
+    var at = { speaker: header.indexOf('speaker'), words: header.indexOf('words'), tags: header.indexOf('tags'), timestamp: header.indexOf('timestamp'), terms: header.indexOf('terms') };
     if (at.words < 0) return null;
     var names = {};
     var rows = records.map(function (record) {
@@ -326,6 +326,7 @@
         timestamp: at.timestamp < 0 ? '' : (record[at.timestamp] || '').trim(),
         html: true  // words in an OHD CSV are already HTML; do not escape them again
       };
+      if (at.terms > -1) row.terms = (record[at.terms] || '').trim();   // subject index terms, kept as they are
       if (row.speaker) names[row.speaker] = (names[row.speaker] || 0) + 1;
       return row;
     }).filter(function (row) { return row.words.trim(); });
@@ -346,13 +347,19 @@
     return text.replace(/&(?!#?\w+;)/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
   }
 
-  /** rows -> the text of _data/transcripts/<objectid>.csv. speakerNames: { label: full name }. */
+  /**
+   * rows -> the text of _data/transcripts/<objectid>.csv. speakerNames: { label: full name }.
+   * A fifth column, terms (the subject index), is written when any row has one.
+   */
   function toCsv(rows, speakerNames) {
     speakerNames = speakerNames || {};
-    var lines = ['speaker,words,tags,timestamp'];
+    var terms = rows.some(function (row) { return row.terms !== undefined; });
+    var lines = ['speaker,words,tags,timestamp' + (terms ? ',terms' : '')];
     rows.forEach(function (row) {
       var speaker = speakerNames[row.speaker] !== undefined && speakerNames[row.speaker] !== '' ? speakerNames[row.speaker] : row.speaker;
-      lines.push([speaker, row.html ? row.words : escapeHtml(row.words), row.tags, row.timestamp].map(csvField).join(','));
+      var record = [speaker, row.html ? row.words : escapeHtml(row.words), row.tags, row.timestamp];
+      if (terms) record.push(row.terms || '');
+      lines.push(record.map(csvField).join(','));
     });
     return lines.join('\n') + '\n';
   }

@@ -1,9 +1,11 @@
 /*
- * The transcript prep tool: four steps on one page.
+ * The transcript prep tool: six steps on one page.
  *   1  files -> rows            (js/readers.js, js/parse.js)
- *   2  rows -> candidate topics -> one topic list   (js/prompts.js, js/providers.js)
+ *   2  rows -> candidate topics -> one topic list, and an index for each interview   (js/prompts.js, js/providers.js)
  *   3  the person edits the topic list
- *   4  topic list + rows -> tags on rows -> files for the site
+ *   4  topic list + rows -> tags on rows
+ *   5  rows -> names of things -> a subject index the person edits   (js/concepts.js)
+ *   6  files for the site
  *
  * The model answers with line numbers only; applyRanges() below is the one place its
  * answers touch the transcripts.
@@ -16,13 +18,16 @@
     '#008080', '#a77bea', '#9a6324', '#b0437a', '#800000', '#1eb08f', '#808000', '#c9746b', '#000075', '#808080'];
   var MAX_TOPICS = 20;
   var SETTINGS_KEY = 'ohd-transcript-prep-settings';
+  var STEPS = [1, 2, 3, 4, 5, 6];
 
   var state = {
     step: 1,
-    files: [],     // { uid, name, id, source, options, parsed, names, meta, candidates, index, tagged, error, open }
+    files: [],     // { uid, name, id, source, options, parsed, names, meta, candidates, index, mentions, tagged, error, open }
     topics: [],    // { tag, description, guidance, merged }
     target: 14,
     wantIndex: false,   // also write _data/indexes/<objectid>.csv
+    subjects: [],       // the subject index: [{ tag, domain, terms: [{ label, includes, excludes, definition, group, sources }] }]
+    minMentions: 0,     // names that come up fewer times are left out of the subject index; 0 = decide from the number of interviews
     ai: { preset: 'claude', format: 'anthropic', base: '', key: '', model: '', chunk: 40000, remember: false },
     site: null     // set when the page is served by serve.py
   };
@@ -31,6 +36,7 @@
   var current = null;   // the AI job that is running, if any (see startRun)
   var store = { ready: false, available: true, failed: false, saved: null, timer: null };
   var noticeSeen = false;
+  var located = null;   // which lines belong to which subject; worked out when needed (see locate)
 
   /* ---------- small helpers ---------- */
 
@@ -122,7 +128,7 @@
       if (!picked) { render(); return; }
       var file = {
         uid: ++uid, name: picked.name, id: uniqueId(OHDParse.slug(picked.name.replace(/\.[^.]+$/, ''))),
-        source: null, options: { mode: 'auto', speakers: '' }, parsed: null, names: {}, meta: {}, candidates: null, index: null, tagged: false, error: '', open: false
+        source: null, options: { mode: 'auto', speakers: '' }, parsed: null, names: {}, meta: {}, candidates: null, index: null, mentions: null, tagged: false, error: '', open: false
       };
       state.files.push(file);
       renderFiles();
@@ -174,6 +180,7 @@
     var card = el('div', { class: 'card' + (file.error ? ' failed' : '') });
     var remove = el('button', { type: 'button', class: 'small danger', text: 'Remove', onclick: function () {
       state.files = state.files.filter(function (f) { return f !== file; });
+      located = null;
       render();
     } });
 
@@ -243,7 +250,7 @@
       }
     };
     var reparse = function () {
-      try { parseFile(file); file.candidates = null; file.index = null; } catch (error) { fail(error); }
+      try { parseFile(file); file.candidates = null; file.index = null; file.mentions = null; located = null; } catch (error) { fail(error); }
       renderFiles();
     };
     if (file.open) fill();
@@ -324,9 +331,14 @@
 
   /* ---------- text for the model ---------- */
 
+  // the words of a line as plain text
+  function plainWords(row) {
+    return row.html ? row.words.replace(/<[^>]+>/g, '').replace(/&#(\d+);/g, function (m, code) { return String.fromCharCode(code); }).replace(/&amp;/g, '&') : row.words;
+  }
+
   function numberedLine(file, row, i) {
     var who = file.names[row.speaker] || row.speaker;
-    var text = row.html ? row.words.replace(/<[^>]+>/g, '').replace(/&#(\d+);/g, function (m, code) { return String.fromCharCode(code); }).replace(/&amp;/g, '&') : row.words;
+    var text = plainWords(row);
     return '[' + i + '] ' + (who ? who + ': ' : '') + text;
   }
 
@@ -442,6 +454,8 @@
       // work after the interviews, such as combining their topics
       phase: function (text) { waiting = ''; detail = text; draw(); },
       wait: function (text) { waiting = text; draw(); },
+      // requests that were not known about when the job started
+      more: function (n) { total += n; draw(); },
       stop: function () {
         if (run.stopped) return;
         run.stopped = true;
@@ -501,8 +515,8 @@
   // while a job runs, the things it is reading must not change under it
   function setBusy(on) {
     busy = on;
-    ['discover', 'tag-all', 'project-open', 'files', 'filters-file', 'ai-load', 'want-index'].forEach(function (id) { $(id).disabled = on; });
-    ['file-list', 'topic-list', 'tagged-list', 'ai-panel'].forEach(function (id) { $(id).inert = on; $(id).classList.toggle('held', on); });
+    ['discover', 'tag-all', 'project-open', 'files', 'filters-file', 'ai-load', 'want-index', 'subject-find', 'subject-regroup', 'subject-file', 'subject-add', 'subject-min'].forEach(function (id) { $(id).disabled = on; });
+    ['file-list', 'topic-list', 'tagged-list', 'ai-panel', 'subject-list'].forEach(function (id) { $(id).inert = on; $(id).classList.toggle('held', on); });
     $('topic-add').disabled = on || state.topics.length >= MAX_TOPICS;
     markSteps();
   }
@@ -952,8 +966,6 @@
         el('canvas', { class: 'strip', 'data-uid': String(file.uid), 'aria-hidden': 'true' }),
         legend, details, file.index || state.wantIndex ? indexEditor(file) : null));
     });
-    $('export-panel').hidden = !readyFiles().length;
-    $('export-site').hidden = !state.site;
     $('keep-tags').closest('label').hidden = !readyFiles().some(function (file) { return file.source && file.source.kind === 'csv'; });
     drawStrips();
     return any;
@@ -962,9 +974,21 @@
   /* ---------- export ---------- */
 
   function exportFiles(withTopics) {
+    var subjects = withTopics && subjectTerms().length > 0;
+    var where = subjects ? locate() : null;
     var files = readyFiles().map(function (file) {
-      return { name: '_data/transcripts/' + file.id + '.csv', text: OHDParse.toCsv(file.parsed.rows, file.names) };
+      var rows = file.parsed.rows;
+      // the terms column: the subjects each line belongs to, for the site's subject index
+      if (subjects) {
+        rows = rows.map(function (row, n) {
+          var copy = Object.assign({}, row);
+          copy.terms = where.rows[file.uid][n].map(function (term) { return OHDConcepts.plain(OHDConcepts.matchText(term.label)); }).filter(Boolean).join(';');
+          return copy;
+        });
+      }
+      return { name: '_data/transcripts/' + file.id + '.csv', text: OHDParse.toCsv(rows, file.names) };
     });
+    if (subjects) files.push({ name: '_data/subject-map.csv', text: OHDParse.recordsToCsv(OHDConcepts.toRecords(state.subjects)) });
     if (withTopics && state.topics.length) {
       files.push({ name: '_data/filters.csv', text: OHDParse.recordsToCsv([['tag', 'description']].concat(state.topics.map(function (t) { return [t.tag, t.description]; }))) });
     }
@@ -986,6 +1010,7 @@
       '',
       '1. Copy the files in _data/transcripts/ into your site\'s _data/transcripts/ folder.',
       withTopics ? '2. Copy _data/filters.csv into your site\'s _data/ folder (it replaces the list of topics).' : '2. (No topics were exported.)',
+      subjects ? '   Copy _data/subject-map.csv into your site\'s _data/ folder: it is the subject index. The transcripts have a "terms" column that goes with it.' : null,
       indexed ? '   Copy the files in _data/indexes/ into your site\'s _data/indexes/ folder: each is the "Index" tab of one interview.' : null,
       '3. metadata-starter.csv has one row per interview. Copy its rows into your site\'s metadata CSV,',
       '   fill in the blanks (date, location, a link to the audio or video in object_location), and check',
@@ -1014,22 +1039,382 @@
       }).catch(fail);
   }
 
+  /* ---------- step 5: the subject index ---------- */
+
+  function subjectTerms() {
+    return state.subjects.reduce(function (all, category) { return all.concat(category.terms); }, []);
+  }
+
+  function minMentions() {
+    return state.minMentions || (readyFiles().length > 1 ? 2 : 1);
+  }
+
+  /** Which lines belong to which subject: { rows: { uid: [[term]] }, counts: Map(term -> { passages, interviews, at }) }. */
+  function locate() {
+    if (!located) {
+      located = OHDConcepts.locate(state.subjects, readyFiles().map(function (file) {
+        return { id: file.uid, lines: file.parsed.rows.map(plainWords), mentions: file.mentions || [] };
+      }));
+    }
+    return located;
+  }
+
+  // one reading of an interview for the things it names
+  function mentionsOne(file, chunks, run) {
+    var found = {};
+    return chunks.reduce(function (chain, chunk, n) {
+      return chain.then(function () {
+        run.begin(file, n, 'Reading');
+        return ask(run, {
+          system: OHDPrompts.mentions.system,
+          user: OHDPrompts.mentions.user({ id: file.id }, chunk.text),
+          schema: OHDPrompts.mentions.schema,
+          name: 'mentions'
+        });
+      }).then(function (answer) {
+        run.tick(file);
+        (Array.isArray(answer.mentions) ? answer.mentions : []).forEach(function (mention) {
+          var name = String((mention && mention.name) || '').replace(/\s+/g, ' ').trim();
+          var key = OHDConcepts.keyOf(name);
+          if (!key) return;
+          var entry = found[key] = found[key] || { name: name, kind: OHDPrompts.kinds.indexOf(mention.kind) > -1 ? mention.kind : 'thing', lines: [] };
+          (Array.isArray(mention.lines) ? mention.lines : []).forEach(function (line) {
+            var at = parseInt(line, 10);
+            if (!isNaN(at) && at >= chunk.first && at <= chunk.last && entry.lines.indexOf(at) < 0) entry.lines.push(at);
+          });
+        });
+      });
+    }, Promise.resolve()).then(function () {
+      file.mentions = Object.keys(found).map(function (key) { return found[key]; }).filter(function (entry) { return entry.lines.length; });
+      located = null;
+    });
+  }
+
+  // the names worth indexing, in lots small enough for one request each
+  function nameLots() {
+    var least = minMentions();
+    var names = OHDConcepts.gather(readyFiles().map(function (file) { return { id: file.uid, mentions: file.mentions || [] }; }))
+      .filter(function (entry) { return entry.lines >= least; });
+    var order = OHDPrompts.kinds;
+    names.sort(function (a, b) { return order.indexOf(a.kind) - order.indexOf(b.kind) || b.lines - a.lines; });
+    var lots = [];
+    for (var i = 0; i < names.length; i += 300) lots.push(names.slice(i, i + 300));
+    return lots;
+  }
+
+  // add a model's categories to the subject index, joining what is already there
+  function addCategories(subjects, categories) {
+    var byLabel = {};
+    subjects.forEach(function (category) { category.terms.forEach(function (term) { byLabel[OHDConcepts.keyOf(term.label)] = term; }); });
+    (Array.isArray(categories) ? categories : []).forEach(function (given) {
+      var tag = OHDConcepts.plain(given && given.category);
+      if (!tag) return;
+      var category = subjects.filter(function (c) { return c.tag.toLowerCase() === tag.toLowerCase(); })[0];
+      if (!category) { category = { tag: tag, domain: '', terms: [] }; subjects.push(category); }
+      (Array.isArray(given.terms) ? given.terms : []).forEach(function (item) {
+        var label = OHDConcepts.plain(item && item.label);
+        var key = OHDConcepts.keyOf(label);
+        if (!key) return;
+        var includes = (Array.isArray(item.includes) ? item.includes : []).map(OHDConcepts.plain).filter(function (name) { return name && OHDConcepts.keyOf(name) !== key; });
+        var term = byLabel[key];
+        if (!term) {
+          term = byLabel[key] = { label: label, includes: [], excludes: [], definition: String(item.definition || '').replace(/\s+/g, ' ').trim(), group: '', sources: [label] };
+          category.terms.push(term);
+        }
+        includes.forEach(function (name) {
+          if (!term.includes.some(function (have) { return OHDConcepts.keyOf(have) === OHDConcepts.keyOf(name); })) term.includes.push(name);
+          if (term.sources.indexOf(name) < 0) term.sources.push(name);
+        });
+      });
+    });
+    return subjects.filter(function (category) { return category.terms.length; });
+  }
+
+  // names -> the subject index, one request for each lot
+  function groupNames(run, lots) {
+    var subjects = [];
+    return lots.reduce(function (chain, lot, n) {
+      return chain.then(function () {
+        run.phase('Gathering the names under headings' + (lots.length > 1 ? ', part ' + (n + 1) + ' of ' + lots.length : ''));
+        return ask(run, {
+          system: OHDPrompts.thesaurus.system,
+          user: OHDPrompts.thesaurus.user(lot.map(function (entry) {
+            return '- ' + entry.name + ' [' + entry.kind + '], ' + plural(entry.lines, 'line') + ' in ' + plural(entry.interviews, 'interview');
+          }).join('\n'), subjects.map(function (category) { return category.tag; })),
+          schema: OHDPrompts.thesaurus.schema,
+          name: 'thesaurus'
+        });
+      }).then(function (answer) {
+        run.tick();
+        subjects = addCategories(subjects, answer.categories);
+      });
+    }, Promise.resolve()).then(function () {
+      if (!subjects.length) throw new Error('The model returned no usable subjects. Try again, or try another model.');
+      state.subjects = subjects;
+      located = null;
+    });
+  }
+
+  // read: also read the interviews that have not been read for names yet
+  function findSubjects(read) {
+    say('');
+    if (busy || !connectionReady()) return;
+    var files = readyFiles();
+    if (!files.length) { say('Add at least one transcript first.'); go(1); return; }
+    if (subjectTerms().length && !window.confirm('Make the list of subjects again? It replaces the list below, with the changes you have made to it.')) return;
+    var plan = (read ? files.filter(function (file) { return !file.mentions; }) : []).map(function (file) {
+      var chunks = parts(file, 0);
+      return { file: file, chunks: chunks, count: chunks.length };
+    });
+    var run = startRun({ name: 'Finding subjects', step: 5, box: $('subject-progress'), plan: plan, extra: 1 });
+    var again = 'Stopped. The interviews already read are kept; press "Find subjects" to carry on.';
+    var work = function (entry) {
+      return mentionsOne(entry.file, entry.chunks, run).then(function () {
+        run.close(entry.file, plural(entry.file.mentions.length, 'name') + ' found');
+        touch();
+      });
+    };
+    work.failed = function (entry, error) {
+      run.close(entry.file, (error.message || String(error)) + (error.detail ? ' ' + error.detail : ''), true);
+    };
+    inTurn(plan, work, run).then(function (failed) {
+      if (run.stopped) { run.end(again); return null; }
+      if (failed === plan.length && plan.length) throw new Error('None of the interviews could be read by the model. The reason is listed beside each one below.');
+      var lots = nameLots();
+      if (!lots.length) throw new Error('No names came up ' + (minMentions() > 1 ? minMentions() + ' times or more' : 'in the interviews') + ', so there is nothing to gather. Try a lower number above.');
+      run.more(lots.length - 1);
+      return groupNames(run, lots).then(function () {
+        run.end('Done.');
+        say(plural(subjectTerms().length, 'subject') + ' in ' + state.subjects.length + (state.subjects.length === 1 ? ' category' : ' categories') + '. Review them below.' +
+          (failed ? ' ' + plural(failed, 'interview') + ' could not be read; run this step again to retry them.' : ''), '', true);
+        render();
+      });
+    }).catch(function (error) {
+      if (run.stopped || error.stopped) { run.end(again); return; }
+      run.end('Stopped because of a problem.', true);
+      fail(error);
+    });
+  }
+
+  function loadSubjects(file) {
+    file.text().then(function (text) {
+      var subjects = OHDConcepts.fromRecords(OHDParse.parseCsv(text));
+      if (!subjects) throw new Error('That file has no "tag" and "terms" columns, so it is not a subject-map.csv.');
+      if (subjectTerms().length && !window.confirm('Replace the list of subjects below with the one in ' + file.name + '?')) return;
+      state.subjects = subjects;
+      located = null;
+      say(plural(subjectTerms().length, 'subject') + ' loaded from ' + file.name + '.', 'The counts show the lines in your transcripts that hold each name.', true);
+      render();
+    }).catch(fail);
+  }
+
+  function countText(term) {
+    var count = locate().counts.get(term);
+    return count && count.passages ? plural(count.passages, 'line') + ' in ' + plural(count.interviews, 'interview') : 'No lines yet';
+  }
+
+  // after a name changes: the counts beside every subject, without redrawing the list (which would move the cursor)
+  function refreshCounts() {
+    located = null;
+    Array.prototype.forEach.call(document.querySelectorAll('#subject-list .count'), function (button) {
+      var term = button.subjectTerm;
+      button.textContent = countText(term);
+      button.classList.toggle('none', !locate().counts.get(term).passages);
+    });
+    subjectSummary();
+  }
+
+  function subjectSummary() {
+    var terms = subjectTerms(), where = locate();
+    var empty = terms.filter(function (term) { return !where.counts.get(term).passages; }).length;
+    $('subject-count').textContent = plural(terms.length, 'subject') + ' in ' + state.subjects.length + (state.subjects.length === 1 ? ' category' : ' categories') +
+      (empty ? ' · ' + empty + ' with no lines' : '');
+  }
+
+  // the lines a subject gathers, to judge whether it is finding the right things
+  function passageList(term) {
+    var where = locate().counts.get(term).at;
+    var list = el('ul', { class: 'passages' });
+    where.slice(0, 12).forEach(function (place) {
+      var file = state.files.filter(function (f) { return f.uid === place[0]; })[0];
+      if (!file) return;
+      var row = file.parsed.rows[place[1]];
+      var text = plainWords(row);
+      list.appendChild(el('li', {}, el('b', { text: file.id + ', line ' + place[1] + (row.timestamp ? ' (' + row.timestamp + ')' : '') }), ' ' + (text.length > 260 ? text.slice(0, 260) + '...' : text)));
+    });
+    if (where.length > 12) list.appendChild(el('li', { class: 'hint', text: 'and ' + plural(where.length - 12, 'more line') + '.' }));
+    return list;
+  }
+
+  function termRow(term, category) {
+    var row = el('div', { class: 'term' });
+    var label = el('input', { type: 'text', class: 'label', value: term.label, placeholder: 'Subject', onchange: function () {
+      var cleaned = OHDConcepts.plain(label.value);
+      var clash = subjectTerms().some(function (other) { return other !== term && OHDConcepts.keyOf(other.label) === OHDConcepts.keyOf(cleaned); });
+      if (!cleaned || clash) { say(clash ? 'Another subject already has that name. Use "Fold into" to join them.' : 'A subject needs a name.'); label.value = term.label; return; }
+      term.label = cleaned;
+      label.value = cleaned;
+      refreshCounts();
+      fillLabels();
+    } });
+    var names = el('input', { type: 'text', value: OHDConcepts.writeNames(term), placeholder: 'Other names, separated by |   (a leading - leaves a phrase out)', onchange: function () {
+      var read = OHDConcepts.readNames(names.value.replace(/[;=:]/g, ' '));
+      term.includes = read.includes;
+      term.excludes = read.excludes;
+      names.value = OHDConcepts.writeNames(term);
+      refreshCounts();
+    } });
+    var definition = el('input', { type: 'text', value: term.definition || '', placeholder: 'Optional, shown to readers', onchange: function () { term.definition = definition.value.replace(/\s+/g, ' ').trim(); } });
+    var count = el('button', { type: 'button', class: 'small count', 'aria-expanded': 'false', text: countText(term), onclick: function () {
+      var open = row.querySelector('.passages');
+      if (open) { open.remove(); count.setAttribute('aria-expanded', 'false'); return; }
+      row.appendChild(passageList(term));
+      count.setAttribute('aria-expanded', 'true');
+    } });
+    count.subjectTerm = term;
+    count.classList.toggle('none', !locate().counts.get(term).passages);
+    var move = el('select', { 'aria-label': 'Category', onchange: function () {
+      var to = state.subjects[parseInt(move.value, 10)];
+      if (!to || to === category) return;
+      category.terms.splice(category.terms.indexOf(term), 1);
+      to.terms.push(term);
+      renderSubjects();
+    } });
+    state.subjects.forEach(function (other, i) { move.appendChild(el('option', { value: String(i), text: other.tag, selected: other === category })); });
+    var fold = el('input', { type: 'text', list: 'subject-labels', class: 'fold', 'aria-label': 'Fold into another subject', placeholder: 'Fold into...', onchange: function () {
+      var wanted = OHDConcepts.keyOf(fold.value);
+      var into = subjectTerms().filter(function (other) { return other !== term && OHDConcepts.keyOf(other.label) === wanted; })[0];
+      if (!into) { if (fold.value.trim()) say('No other subject is called "' + fold.value.trim() + '".'); fold.value = ''; return; }
+      [term.label].concat(term.includes).forEach(function (name) {
+        var key = OHDConcepts.keyOf(name);
+        if (key !== OHDConcepts.keyOf(into.label) && !into.includes.some(function (have) { return OHDConcepts.keyOf(have) === key; })) into.includes.push(name);
+      });
+      term.excludes.forEach(function (name) { if (into.excludes.indexOf(name) < 0) into.excludes.push(name); });
+      into.sources = (into.sources || []).concat(term.sources || [], [term.label]);
+      category.terms.splice(category.terms.indexOf(term), 1);
+      located = null;
+      say(term.label + ' is now part of ' + into.label + '.', '', true);
+      renderSubjects();
+    } });
+    var remove = el('button', { type: 'button', class: 'small danger', text: 'Delete', onclick: function () {
+      category.terms.splice(category.terms.indexOf(term), 1);
+      located = null;
+      renderSubjects();
+    } });
+    row.appendChild(el('label', {}, 'Subject', label));
+    row.appendChild(el('label', {}, 'Also includes', names));
+    row.appendChild(count);
+    row.appendChild(el('label', { class: 'wide' }, 'Definition', definition));
+    row.appendChild(el('div', { class: 'tools' }, move, fold, remove));
+    return row;
+  }
+
+  function fillLabels() {
+    var list = $('subject-labels');
+    list.textContent = '';
+    subjectTerms().forEach(function (term) { list.appendChild(el('option', { value: term.label })); });
+  }
+
+  function renderSubjects() {
+    var files = readyFiles();
+    var chars = files.reduce(function (n, file) { return n + file.parsed.info.chars; }, 0);
+    var unread = files.filter(function (file) { return !file.mentions; }).length;
+    $('subject-min').value = String(minMentions());
+    $('subject-estimate').textContent = !files.length ? 'Add transcripts in step 1 first.' :
+      unread ? 'Finding subjects reads ' + (unread === files.length ? 'the interviews' : plural(unread, 'interview') + ' not yet read') + ' once more with the AI connection from step 2: about ' +
+        (Math.round(chars / 3.6 / 1000) * 1000).toLocaleString() + ' tokens of text in all.' :
+      'Every interview has been read. "Group the names again" makes a new list from what was found, without reading them again.';
+    $('subject-regroup').hidden = !files.some(function (file) { return file.mentions; });
+    $('subject-find').hidden = !unread && files.length > 0;
+
+    $('subject-review').hidden = !state.subjects.length;
+    var list = $('subject-list');
+    list.textContent = '';
+    if (!state.subjects.length) return;
+    fillLabels();
+    subjectSummary();
+    var filter = OHDConcepts.normalize($('subject-filter').value);
+    var shown = 0;
+    state.subjects.forEach(function (category) {
+      var matching = category.terms.filter(function (term) {
+        return !filter || OHDConcepts.normalize([term.label, OHDConcepts.writeNames(term), term.definition].join(' ')).indexOf(filter) > -1;
+      });
+      if (filter && !matching.length) return;
+      shown += matching.length;
+      var name = el('input', { type: 'text', value: category.tag, 'aria-label': 'Category', onchange: function () {
+        var cleaned = OHDConcepts.plain(name.value);
+        var clash = state.subjects.some(function (other) { return other !== category && other.tag.toLowerCase() === cleaned.toLowerCase(); });
+        if (!cleaned || clash) { say(clash ? 'Another category already has that name.' : 'A category needs a name.'); name.value = category.tag; return; }
+        category.tag = cleaned;
+        renderSubjects();
+      } });
+      var card = el('div', { class: 'card category' },
+        el('div', { class: 'card-head' }, el('label', { class: 'grow-field' }, 'Category', name),
+          el('span', { class: 'facts', text: plural(category.terms.length, 'subject') }),
+          el('button', { type: 'button', class: 'small', text: 'Add a subject', onclick: function () {
+            var n = 1, label = 'New subject';
+            while (subjectTerms().some(function (t) { return OHDConcepts.keyOf(t.label) === OHDConcepts.keyOf(label); })) label = 'New subject ' + ++n;
+            category.terms.unshift({ label: label, includes: [], excludes: [], definition: '', group: '', sources: [] });
+            located = null;
+            $('subject-filter').value = '';
+            renderSubjects();
+            var input = card.parentNode && list.querySelector('input.label[value="' + label + '"]');
+            if (input) { input.focus(); input.select(); }
+          } }),
+          el('button', { type: 'button', class: 'small danger', text: 'Delete category', onclick: function () {
+            if (category.terms.length && !window.confirm('Delete "' + category.tag + '" and its ' + plural(category.terms.length, 'subject') + '?')) return;
+            state.subjects.splice(state.subjects.indexOf(category), 1);
+            located = null;
+            renderSubjects();
+          } })));
+      matching.forEach(function (term) { card.appendChild(termRow(term, category)); });
+      list.appendChild(card);
+    });
+    if (filter && !shown) list.appendChild(el('p', { class: 'hint', text: 'No subjects match "' + $('subject-filter').value + '".' }));
+  }
+
+  /* ---------- step 6: export ---------- */
+
+  function renderExport() {
+    var list = $('export-list');
+    list.textContent = '';
+    var files = readyFiles();
+    $('export-zip').disabled = !files.length;
+    $('export-site').hidden = !state.site;
+    $('export-site').disabled = !files.length;
+    if (!files.length) { list.appendChild(el('li', { class: 'hint', text: 'Nothing to export yet. Add transcripts in step 1.' })); return; }
+    var tagged = files.filter(function (file) { return file.parsed.rows.some(function (row) { return row.tags; }); }).length;
+    var indexed = files.filter(function (file) { return file.index && file.index.length; }).length;
+    var subjects = subjectTerms().length;
+    var add = function (path, what, missing) {
+      list.appendChild(el('li', { class: missing ? 'missing' : '' }, el('code', { text: path }), el('span', { text: what })));
+    };
+    add('_data/transcripts/', plural(files.length, 'transcript') + ', ' + (tagged ? tagged + ' with topic tags' : 'not tagged with topics') + (subjects ? ', each with a terms column for the subject index' : ''));
+    add('_data/filters.csv', state.topics.length ? plural(state.topics.length, 'topic') : 'Not included: no topics yet (steps 2 and 3)', !state.topics.length);
+    add('_data/indexes/', indexed ? 'An index for ' + plural(indexed, 'interview') : 'Not included: no indexes (tick the box in step 2)', !indexed);
+    add('_data/subject-map.csv', subjects ? plural(subjects, 'subject') + ' in ' + state.subjects.length + (state.subjects.length === 1 ? ' category' : ' categories') : 'Not included: no subject index (step 5)', !subjects);
+    add('metadata-starter.csv', 'One row per interview to copy into your metadata, drafted by the AI where it could; in the .zip only');
+  }
+
   /* ---------- keeping work: in this browser, and as a project file ---------- */
 
   function projectData() {
-    return { app: 'ohd-transcript-prep', version: 2, step: state.step, topics: state.topics, target: state.target, wantIndex: state.wantIndex, files: state.files.filter(ready) };
+    return { app: 'ohd-transcript-prep', version: 2, step: state.step, topics: state.topics, target: state.target, wantIndex: state.wantIndex, subjects: state.subjects, minMentions: state.minMentions, files: state.files.filter(ready) };
   }
 
   function hasWork(project) {
-    return !!(project && (((project.files || []).length) || ((project.topics || []).length)));
+    return !!(project && (((project.files || []).length) || ((project.topics || []).length) || ((project.subjects || []).length)));
   }
 
   function restore(project) {
     state.topics = project.topics || [];
     state.target = project.target || state.target;
     state.wantIndex = !!project.wantIndex;
+    state.subjects = Array.isArray(project.subjects) ? project.subjects : [];
+    state.minMentions = project.minMentions || 0;
+    located = null;
     state.files = (project.files || []).map(function (f) { f.uid = ++uid; return f; });
-    state.step = [1, 2, 3, 4].indexOf(project.step) > -1 ? project.step : 1;
+    state.step = STEPS.indexOf(project.step) > -1 ? project.step : 1;
   }
 
   function showSaved() {
@@ -1063,6 +1448,8 @@
     clearTimeout(store.timer);
     state.files = [];
     state.topics = [];
+    state.subjects = [];
+    located = null;
     state.step = 1;
     store.saved = null;
     return OHDStore.clear().then(function () { showSaved(); render(); });
@@ -1160,8 +1547,9 @@
 
   function render() {
     touch();
-    [1, 2, 3, 4].forEach(function (n) { $('step-' + n).hidden = n !== state.step; });
-    var done = { 1: readyFiles().length > 0, 2: state.topics.length > 0, 3: state.topics.length > 0, 4: readyFiles().some(function (f) { return f.tagged; }) };
+    STEPS.forEach(function (n) { $('step-' + n).hidden = n !== state.step; });
+    var done = { 1: readyFiles().length > 0, 2: state.topics.length > 0, 3: state.topics.length > 0, 4: readyFiles().some(function (f) { return f.tagged; }),
+      5: state.subjects.length > 0, 6: false };
     Array.prototype.forEach.call(document.querySelectorAll('.steps button'), function (button) {
       var n = parseInt(button.dataset.step, 10);
       if (n === state.step) button.setAttribute('aria-current', 'step'); else button.removeAttribute('aria-current');
@@ -1174,6 +1562,8 @@
     if (state.step === 2) renderConnection();
     if (state.step === 3) renderTopics();
     if (state.step === 4) renderTagged();
+    if (state.step === 5) renderSubjects();
+    if (state.step === 6) renderExport();
     markSteps();
   }
 
@@ -1236,6 +1626,18 @@
       if (inputs.length) { inputs[inputs.length - 2].focus(); inputs[inputs.length - 2].select(); }
     });
     $('tag-all').addEventListener('click', tagAll);
+    $('subject-find').addEventListener('click', function () { findSubjects(true); });
+    $('subject-regroup').addEventListener('click', function () { findSubjects(false); });
+    $('subject-file').addEventListener('change', function (event) { if (event.target.files[0]) loadSubjects(event.target.files[0]); event.target.value = ''; });
+    $('subject-min').addEventListener('change', function (event) { state.minMentions = parseInt(event.target.value, 10) || 0; });
+    $('subject-filter').addEventListener('input', renderSubjects);
+    $('subject-add').addEventListener('click', function () {
+      var n = state.subjects.length + 1, tag = 'Category ' + n;
+      while (state.subjects.some(function (c) { return c.tag.toLowerCase() === tag.toLowerCase(); })) tag = 'Category ' + ++n;
+      state.subjects.unshift({ tag: tag, domain: '', terms: [] });
+      $('subject-filter').value = '';
+      renderSubjects();
+    });
     $('export-plain').addEventListener('click', function () { download('ohd-transcripts.zip', OHDRead.zip(exportFiles(false))); });
     $('export-zip').addEventListener('click', function () { download('ohd-transcripts.zip', OHDRead.zip(exportFiles(true))); });
     $('export-site').addEventListener('click', function () { saveToSite(false); });
@@ -1270,6 +1672,6 @@
   }
 
   // for tests
-  window.OHDApp = { state: state, addFiles: addFiles, exportFiles: exportFiles, applyRanges: applyRanges, render: render, go: go, saveNow: saveNow };
+  window.OHDApp = { state: state, addFiles: addFiles, exportFiles: exportFiles, applyRanges: applyRanges, render: render, go: go, saveNow: saveNow, locate: locate };
   start();
 })();
