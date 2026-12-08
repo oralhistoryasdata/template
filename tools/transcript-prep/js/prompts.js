@@ -53,10 +53,11 @@
 
   // sections for the interview's Index tab (_data/indexes/<objectid>.csv)
   var SECTIONS = [
-    'divide the interview into sections for an index that a reader can scan before listening. Start a new section wherever the conversation moves to a new subject, usually every few minutes of talk (very roughly every 15 to 40 lines). For each section give:',
-    '- start: the number of the line where it begins.',
+    'divide the interview into sections for an index that a reader can scan before reading or listening. Let the conversation set the sections: a new section begins where the talk genuinely turns to a new subject, usually with a question from the interviewer that opens one, or where the speaker moves on to a different period, place, person or kind of experience.',
+    'Sections will be uneven, and that is right. One long story or extended discussion is a single section however many lines it runs; a short exchange can be a section of its own if it is a distinct subject. Do not cut an anecdote or an answer in half, do not start a section for a passing aside or a follow-up question on the same subject, and do not aim for any particular section length. The index must stay skimmable at a glance, so favor fewer, broader sections over many narrow ones. When a conversation keeps going back and forth between a few subjects, do not start a new section at every switch: keep the whole stretch as one section and list the subjects in its title. As a sanity check, most interviews end up with somewhere around ten to thirty sections; a count far beyond that means the sections are too fine, so merge neighbors. Many transcripts have few timestamps or none, so judge only from what is said. For each section give:',
+    '- start: the number of the line where it begins: the line that opens the subject (usually the question that introduces it), not the middle of an answer.',
     '- title: the subjects covered, as short phrases separated by semicolons (for example "Family homestead; riding stride saddle").',
-    '- description: two or three plain sentences in the third person summarising what is said, naming the people and places that come up. Summarise; do not quote.'
+    '- description: two to four plain sentences in the third person summarising what is said, naming the people and places that come up. In a long section, say how the discussion moves through it, so a reader can tell what is in it without opening the transcript. Summarise; do not quote.'
   ].join('\n');
 
   var SECTION_SCHEMA = {

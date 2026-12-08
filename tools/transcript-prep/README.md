@@ -13,7 +13,7 @@ A small tool for getting interviews into an Oral History as Data (OHD) site:
 5. **Export** the files.
 
 Along the way it can also draft an **index** for each interview (the "Index" tab on its page:
-sections with a title, a description and the time each starts).
+sections with a title, a description and the line each starts on, which the section links to).
 
 The result is the set of files the site reads: `_data/transcripts/<objectid>.csv`,
 `_data/filters.csv` and, if asked for, `_data/indexes/<objectid>.csv` and
@@ -69,10 +69,12 @@ If a service cannot be reached from the page opened by double-click, start the t
   and nothing is tagged until you move on from it.
 - After tagging, each interview shows a preview of its theme bar and every line's tags can
   be corrected by hand.
-- For an index it gives the line each section starts on, a title and a description. The time
-  shown is taken from the transcript's own timestamps, and every section can be edited,
-  moved, added or deleted under the interview in step 4. A transcript without timestamps
-  still gets an index, without times to jump to.
+- For an index it gives the line each section starts on, a title and a description. Sections
+  are chosen by subject, never by timestamps (the model is not shown them), and each links to
+  its starting line in the transcript. The time shown beside a section is only looked up from
+  the transcript's own timestamps, if it has any. Every section can be edited, moved, added or
+  deleted under the interview in step 4. A transcript without timestamps or a recording gets
+  exactly the same index.
 - If a file's layout is not recognized, "Ask the AI to work out the layout" sends a short
   sample and gets back the pattern (which speaker labels, timestamps or not); the splitting
   itself is done by the page.

@@ -1104,8 +1104,8 @@
   /* ---------- the interview's index ---------- */
 
   function indexCsv(file) {
-    return OHDParse.recordsToCsv([['time', 'title', 'description']].concat((file.index || []).map(function (section) {
-      return [OHDParse.timeAt(file.parsed.rows, section.start), section.title, section.description];
+    return OHDParse.recordsToCsv([['time', 'title', 'description', 'line']].concat((file.index || []).map(function (section) {
+      return [OHDParse.timeAt(file.parsed.rows, section.start), section.title, section.description, section.start];
     })));
   }
 
@@ -1121,7 +1121,7 @@
       summary.textContent = sections.length ? 'Index: ' + plural(sections.length, 'section') : 'Index: none yet';
       body.textContent = '';
       if (sections.length && !rows.some(function (row) { return row.timestamp; })) {
-        body.appendChild(el('p', { class: 'hint', text: 'This transcript has no timestamps, so the Index tab will list these sections without times to jump to.' }));
+        body.appendChild(el('p', { class: 'hint', text: 'This transcript has no timestamps, so the Index tab will list these sections without times. Each section still links to the line it starts on.' }));
       }
       if (!sections.length) body.appendChild(el('p', { class: 'hint', text: 'Tick "Also write an index" in step 2 and press "Find topics" to have one drafted, or add sections yourself.' }));
       sections.forEach(function (section, i) {

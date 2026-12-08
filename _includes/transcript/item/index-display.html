@@ -17,6 +17,7 @@
 
 {%- comment -%} Try to load the index data {%- endcomment -%}
 {% assign index_points = site.data.indexes[index_file] %}
+{% assign index_link_mode = site.data.theme.index-links | default: 'transcript' %}
 
 {%- comment -%} Only display if we have index data {%- endcomment -%}
 {% if index_points and index_points.size > 0 %}
@@ -57,7 +58,14 @@
                 </button>
             </div>
             <div class="col-12 col-md-2 mb-0 small text-center">
-                {% if av and point.time %}
+                {%- comment -%}
+                    Default (index-links: transcript): the time is plain text and "Go to transcript" opens the
+                    Transcript tab at the line the section starts on. That line is the "line" column of the index
+                    CSV (the transcript row number, first row 0). An index without that column is matched on its
+                    times instead (see linkIndexToTranscript below). index-links: media plays the recording at
+                    the section's time instead, as before.
+                {%- endcomment -%}
+                {% if index_link_mode == 'media' and av and point.time %}
                 {%- comment -%} Convert timestamp to seconds for media jumping {%- endcomment -%}
                 {% assign time_parts = point.time | remove: "[" | remove: "]" | split: ":" %}
                 {% if time_parts.size == 3 %}
@@ -91,7 +99,14 @@
                     <span aria-hidden="true">{{ point.time }}</span>
                 </button>
                 {% else %}
-                {{ point.time }}
+                {% if point.time %}<span class="index-time d-block">{{ point.time }}</span>{% endif %}
+                {% if has_index %}
+                {%- assign start_line = point.line | default: '' | strip -%}
+                <div><a class="index-line-link"
+                   href="{% if start_line != '' %}?line={{ page.objectid | append: start_line | url_encode }}{% else %}#{% endif %}"
+                   data-object="{{ page.objectid }}" data-line="{{ start_line }}" data-time="{{ point.time }}"
+                   aria-label="Go to the transcript at {{ point.title | escape }}"{% if start_line == '' %} hidden{% endif %}>Go to transcript</a></div>
+                {% endif %}
                 {% endif %}
             </div>
         </div>
@@ -221,5 +236,55 @@ document.addEventListener('DOMContentLoaded', function() {
         });
     }
 });
+
+// Section links: open the Transcript tab at the line a section starts on.
+function indexTimeToSeconds(text) {
+    const parts = String(text || '').replace(/[\[\]]/g, '').trim().split(':');
+    if (!parts[0]) return null;
+    let total = 0;
+    for (const part of parts) {
+        const n = Number(part);
+        if (isNaN(n)) return null;
+        total = total * 60 + n;
+    }
+    return total;
+}
+
+function linkIndexToTranscript() {
+    const links = document.querySelectorAll('.index-line-link');
+    if (!links.length) return;
+    const lines = Array.from(document.querySelectorAll('#contents-container .line'));
+    // lines that carry a time, for indexes written without a "line" column
+    const stamps = [];
+    lines.forEach(function (el, i) {
+        const cell = el.querySelector('.timestamp');
+        const seconds = cell ? indexTimeToSeconds(cell.textContent) : null;
+        if (seconds !== null) stamps.push([seconds, i]);
+    });
+    links.forEach(function (link, k) {
+        let n = parseInt(link.dataset.line, 10);
+        if (isNaN(n)) {
+            const seconds = indexTimeToSeconds(link.dataset.time);
+            if (seconds !== null) {
+                const hit = stamps.find(function (s) { return s[0] === seconds; }) || stamps.find(function (s) { return s[0] > seconds; });
+                if (hit) n = hit[1];
+            } else if (k === 0) {
+                n = 0; // an opening section with no time starts at the top
+            }
+        }
+        if (isNaN(n) || !lines[n]) { link.hidden = true; return; }
+        link.dataset.line = n;
+        link.href = '?line=' + encodeURIComponent(link.dataset.object + n);
+        link.hidden = false;
+    });
+}
+
+document.addEventListener('click', function (e) {
+    const link = e.target.closest('.index-line-link');
+    if (!link || e.metaKey || e.ctrlKey || e.shiftKey || typeof window.scrollToLine !== 'function') return;
+    const n = parseInt(link.dataset.line, 10);
+    if (!isNaN(n) && window.scrollToLine(n)) e.preventDefault();
+});
+document.addEventListener('DOMContentLoaded', linkIndexToTranscript);
 </script>
 {% endif %}

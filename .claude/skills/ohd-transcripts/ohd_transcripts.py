@@ -280,9 +280,9 @@ def command_index(args):
     os.makedirs(INDEXES, exist_ok=True)
     with open(path, "w", newline="", encoding="utf-8") as handle:
         writer = csv.writer(handle, lineterminator="\n")
-        writer.writerow(["time", "title", "description"])
+        writer.writerow(["time", "title", "description", "line"])
         for start in sorted(kept):
-            writer.writerow([time_at(rows, start), kept[start][0], kept[start][1]])
+            writer.writerow([time_at(rows, start), kept[start][0], kept[start][1], start])
     timed = any((row.get("timestamp") or "").strip() for row in rows)
     print(json.dumps({"index": path, "sections": len(kept), "sections_skipped": skipped, "has_times": timed}, indent=1))
 

@@ -12,6 +12,7 @@ media-scroll: true ## true/false or blank --> if true, readers can call the play
 media-dock-auto: true ## true/false --> with media-scroll on, selecting a timestamp opens that player bar when the player at the top of the page is out of view. false = only the "Player" tab opens it
 search-and-filters: true ## true/false --> determines if the search and filter options that appears above the text of an interview/transcript 
 search-and-filters-sticky: true ## true/false --> determines if the search and filter options are sticky to the top of the page as a user scrolls down a transcript
+index-links: transcript ## transcript / media --> what a section in the Index tab links to. transcript = the line where the section starts (works for any interview, with or without recordings or timestamps); media = plays the recording at the section's time
 
 ##########
 # Themes page / Oral History as Data Options 

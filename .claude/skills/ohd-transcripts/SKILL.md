@@ -124,23 +124,37 @@ and re-run rather than editing the CSV by hand.
 ### 5. Index (optional)
 
 Ask whether they want an index for each interview: the "Index" tab on the interview's page,
-which divides it into sections with a title, a short description and the time each starts.
+which divides it into sections with a title, a short description and a link to the line each starts on.
 If so, read the numbered lines and write
 `{"sections": [{"start": 0, "title": "Family homestead; riding stride saddle", "description": "..."}, ...]}`:
 
-- start a new section wherever the conversation moves to a new subject, usually every few
-  minutes of talk (very roughly every 15 to 40 lines); `start` is the line it begins on;
+- let the conversation set the sections. A new section begins where the talk genuinely turns to
+  a new subject: usually a question from the interviewer that opens one, or the speaker moving
+  on to a different period, place, person or kind of experience. Sections will be uneven, and
+  that is right: a long story is one section however many lines it runs, and a short exchange can
+  be a section if it is a distinct subject. Do not cut an anecdote or an answer in half, do not
+  start a section for a passing aside, and do not aim for any particular length. The index must
+  stay skimmable at a glance, so favor fewer, broader sections over many narrow ones. When the
+  conversation keeps going back and forth between a few subjects, keep the whole stretch as one
+  section and list the subjects in its title rather than starting a section at every switch. As
+  a sanity check, most interviews end up with around ten to thirty sections; far more than that
+  means the sections are too fine, so merge neighbors.
+  Many transcripts have few timestamps or none, so judge only from what is said;
+- `start` is the line that opens the subject (the question that introduces it, not the middle
+  of an answer), and it is what the section links to;
 - `title`: the subjects covered, as short phrases separated by semicolons;
-- `description`: two or three plain sentences in the third person, naming the people and
-  places that come up. Summarise; do not quote.
+- `description`: two to four plain sentences in the third person, naming the people and
+  places that come up. In a long section, say how the discussion moves through it, so a reader
+  can tell what is in it without opening the transcript. Summarise; do not quote.
 
 ```
 python3 .claude/skills/ohd-transcripts/ohd_transcripts.py index smith_mary sections.json
 ```
 
 The times come from the transcript's own timestamps, not from you. If it reports
-`"has_times": false`, tell the person the Index tab will list the sections without times to
-jump to.
+`"has_times": false`, tell the person the Index tab will show the sections without times; each
+section still links to the line it starts on, so the index works the same without timestamps or
+a recording.
 
 A topic index (`_data/topic-index.csv`: the places, organizations, events and ways of doing
 things particular to the collection) is made in step 5 of the browser tool in

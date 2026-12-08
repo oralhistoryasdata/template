@@ -17,9 +17,10 @@ each with the time it starts, a title and a description. With both, the intervie
 
 | Column | What it holds |
 |---|---|
-| `time` | When the section starts, such as `0:14:02` (square brackets are allowed). With audio or video on the page it becomes a link that plays from there. May be blank. |
+| `time` | When the section starts, such as `0:14:02` (square brackets are allowed). Shown beside the section as plain text. May be blank. |
 | `title` | The subjects covered, for example `Packrats; Homesteading`. |
 | `description` | A few sentences on what is said. Shown when the title is selected. |
+| `line` | Optional. The transcript row the section starts on, counting the first row as 0 (the numbers `ohd_transcripts.py rows` prints). Each section's "Go to transcript" link opens the Transcript tab there. Without this column the link is found by matching `time` to the transcript's timestamps, and is left out when there is no match; the first section with no time goes to the top. |
 
 The file is named after the interview's `objectid` (or its `object-transcript` value, if set).
 Transcript Prep drafts these when "Also write an index for each interview" is ticked in step 2;
