@@ -365,8 +365,8 @@ body.media-dock-open {
         display: inline !important;
     }
 
-    // Hide visualization and filters
-    #colorViz,
+    // Hide the theme bar and filters
+    #themeStrip,
     .no-print,
     .d-print-none {
         display: none !important;
@@ -436,7 +436,7 @@ body.media-dock-open {
 }
 
 :root {
-    --viz-overview-empty: #191a1d;   /* home page visualization: lines with no topic */
+    --themes-overview-empty: #191a1d;   /* home page Themes overview: lines with no topic */
 }
 
 /* ---------- home page ---------- */
@@ -459,8 +459,8 @@ body.media-dock-open {
         font-family: var(--ohd-font-ui, inherit);
         gap: 0.5rem 1.5rem;
     }
-    .viz-overview { border-radius: 3px; overflow: hidden; }
-    .home-viz-note {
+    .themes-overview { border-radius: 3px; overflow: hidden; }
+    .home-themes-note {
         font-family: var(--ohd-font-ui, inherit);
         font-size: 0.8rem;
         margin-top: 0.75rem;

@@ -1,9 +1,10 @@
 display_name,stub,dropdown_parent
 About,/about.html
-Visualization,/visualization.html
+Themes,/themes.html
+Search,/search/
 Transcripts,/browse.html
 Browse by
-Subject Index,/subject-index.html,Browse by
+Topic Index,/topic-index.html,Browse by
 Subjects,/subjects.html,Browse by
 Locations,/locations.html,Browse by
 Map,/map.html,Browse by

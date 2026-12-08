@@ -326,7 +326,7 @@
         timestamp: at.timestamp < 0 ? '' : (record[at.timestamp] || '').trim(),
         html: true  // words in an OHD CSV are already HTML; do not escape them again
       };
-      if (at.terms > -1) row.terms = (record[at.terms] || '').trim();   // subject index terms, kept as they are
+      if (at.terms > -1) row.terms = (record[at.terms] || '').trim();   // topic index terms, kept as they are
       if (row.speaker) names[row.speaker] = (names[row.speaker] || 0) + 1;
       return row;
     }).filter(function (row) { return row.words.trim(); });
@@ -349,7 +349,7 @@
 
   /**
    * rows -> the text of _data/transcripts/<objectid>.csv. speakerNames: { label: full name }.
-   * A fifth column, terms (the subject index), is written when any row has one.
+   * A fifth column, terms (the topic index), is written when any row has one.
    */
   function toCsv(rows, speakerNames) {
     speakerNames = speakerNames || {};

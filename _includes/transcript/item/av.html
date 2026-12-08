@@ -18,7 +18,7 @@
       <span class="media-dock-title text-truncate">{{ page.interviewee | default: page.title }}</span>
       {% if dock-video %}<button type="button" class="btn btn-sm btn-outline-secondary media-dock-size" id="media-dock-size" aria-pressed="false">Hide video</button>{% endif %}
       <button type="button" class="btn-close media-dock-close" id="media-dock-close" aria-label="Close the player bar"></button>
-      {% if site.data.filters and uniqueSubjects.size > 0 %}<canvas id="dockViz" class="media-dock-strip tv-transcript-strip" aria-hidden="true"></canvas>{% endif %}
+      {% if site.data.filters and uniqueSubjects.size > 0 %}<canvas id="dockThemeStrip" class="media-dock-strip th-transcript-strip" aria-hidden="true"></canvas>{% endif %}
     </div>
     {%- endif %}
     <div class="interview-object px-0">

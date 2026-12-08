@@ -25,22 +25,22 @@ The file is named after the interview's `objectid` (or its `object-transcript` v
 Transcript Prep drafts these when "Also write an index for each interview" is ticked in step 2;
 `_data/indexes/example.csv` is a sample.
 
-## Subject index (`_data/subject-map.csv`)
+## Topic index (`_data/topic-index.csv`)
 
-Topics (`filters.csv`) are up to 20 broad themes with a color each. A subject index is the
+Themes (`filters.csv`) are up to 20 broad subjects with a color each. A topic index is the
 other kind of finding aid: the places, organizations, events, objects and ways of doing things
 that are particular to this collection, under headings named for it. It is meant as a portrait
 of the time and place the speakers describe, not a list of everything they mention. A site can have either or
-both. With a `subject-map.csv` the site gets:
+both. With a `topic-index.csv` the site gets:
 
-- the **Subject Index** page (`pages/subject-index.md`): search, browse by category or A-Z,
+- the **Topic Index** page (`pages/topic-index.md`): search, browse by category or A-Z,
   open a subject to read its passages grouped by interview, and follow "see also" to the
   subjects that come up beside it. Each subject has its own address (`?term=`).
-- **In this interview** on each interview page: a button beside the topic menu that opens a
+- **In this interview** on each interview page: a button beside the theme menu that opens a
   list of the subjects mentioned in that interview. Choosing one steps through its lines and
   links to its passages in the other interviews.
 
-Without the file neither appears; remove the "Subject Index" row from `_data/config-nav.csv`
+Without the file neither appears; remove the "Topic Index" row from `_data/config-nav.csv`
 if you do not use it.
 
 | Column | What it holds |
@@ -72,10 +72,10 @@ the metadata are indexed, since passages link to interview pages.
 
 | Option in `_data/theme.yml` | What it does |
 |---|---|
-| `subject-drawer: false` | Interview pages do not offer "In this interview". |
-| `subject-index: false` | Interview pages stop linking to the Subject Index page (use it if you remove the page). |
-| `subject-map-context-words: 25` | Words shown on either side of the subject in each passage. |
-| `subject-map-related: 6` | How many "see also" subjects to list; `0` for none. |
+| `topic-drawer: false` | Interview pages do not offer "In this interview". |
+| `topic-index: false` | Interview pages stop linking to the Topic Index page (use it if you remove the page). |
+| `topic-index-context-words: 25` | Words shown on either side of the subject in each passage. |
+| `topic-index-related: 6` | How many "see also" subjects to list; `0` for none. |
 
 ## Interview page options (`_data/theme.yml`)
 
@@ -99,3 +99,23 @@ the metadata are indexed, since passages link to interview pages.
   select lines by topic.
 - `filterLines(slug)`, `searchLines(text)`, `resetVals()` and `scrollToLine(id)` still work.
 - The scrollama library and `.media-scroll-wrapper` are no longer part of the page.
+
+## Renamed: Themes and Topic Index
+
+The two collection-wide features changed names to match the UI Libraries collections template.
+
+| Was | Is now |
+|---|---|
+| Visualization (`/visualization.html`, `layout: visualization`) | **Themes** (`/themes.html`, `layout: themes`) |
+| Subject Index (`/subject-index.html`) | **Topic Index** (`/topic-index.html`) |
+| `_data/subject-map.csv` | `_data/topic-index.csv` |
+| `assets/data/topic-viz/`, `assets/data/subject-map/` | `assets/data/themes/`, `assets/data/topic-index/` |
+| `visualization-size`, `visualization-compact-threshold`, `topic-viz-*`, `home-page-visualization` | `themes-size`, `themes-compact-threshold`, `themes-*`, `home-page-themes` |
+| `subject-index`, `subject-drawer`, `subject-map-*` | `topic-index`, `topic-drawer`, `topic-index-*` |
+
+Old option names in `_data/theme.yml` still work (the build prints a note naming the new key), via
+`_plugins/legacy_theme_keys.rb`. Pages, layouts and data files are not aliased: on an existing site
+rename `pages/visualization.md` to `pages/themes.md` (set `layout: themes`, `permalink: /themes.html`),
+`pages/subject-index.md` to `pages/topic-index.md` (`layout: topic-index`), `_data/subject-map.csv` to
+`_data/topic-index.csv`, and update the rows in `_data/config-nav.csv`. The per-interview **Index** tab
+(`_data/indexes/`) and the `tags` and `terms` transcript columns keep their names.

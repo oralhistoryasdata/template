@@ -8,7 +8,7 @@ A small tool for getting interviews into an Oral History as Data (OHD) site:
    10-20 of them.
 3. **Tag** each interview with those topics, line by line.
 
-4. Optionally, build a **subject index**: the places, organizations, events, objects and ways
+4. Optionally, build a **topic index**: the places, organizations, events, objects and ways
    of doing things that are particular to this collection, under headings named for it.
 5. **Export** the files.
 
@@ -17,7 +17,7 @@ sections with a title, a description and the time each starts).
 
 The result is the set of files the site reads: `_data/transcripts/<objectid>.csv`,
 `_data/filters.csv` and, if asked for, `_data/indexes/<objectid>.csv` and
-`_data/subject-map.csv`. Beside them it writes a `_processing/` folder: a record of what the AI
+`_data/topic-index.csv`. Beside them it writes a `_processing/` folder: a record of what the AI
 model wrote and decided on the way (see "The record of the processing" below).
 
 ## Use it
@@ -67,7 +67,7 @@ If a service cannot be reached from the page opened by double-click, start the t
   text; the page applies its answers to the tags column.
 - Its topic list is a proposal. Step 3 is where you rename, merge, delete and add topics,
   and nothing is tagged until you move on from it.
-- After tagging, each interview shows a preview of its topic bar and every line's tags can
+- After tagging, each interview shows a preview of its theme bar and every line's tags can
   be corrected by hand.
 - For an index it gives the line each section starts on, a title and a description. The time
   shown is taken from the transcript's own timestamps, and every section can be edited,
@@ -77,17 +77,17 @@ If a service cannot be reached from the page opened by double-click, start the t
   sample and gets back the pattern (which speaker labels, timestamps or not); the splitting
   itself is done by the page.
 
-## Topics and subjects
+## Themes and the Topic Index
 
 They are two different finding aids, and a site can have either or both.
 
-- **Topics** (steps 2 to 4, `filters.csv`) are up to 20 broad themes. Each has a color, and they
-  drive the topic bar on interview pages and the Visualization page.
-- **Subjects** (step 5, `subject-map.csv`) are the things that belong to this collection and
+- **Topics** (steps 2 to 4, `filters.csv`) are up to 20 broad subjects, shown on the site as **Themes**. Each has a color, and they
+  drive the theme bar on interview pages and the Themes page.
+- **Topic Index** entries (step 5, `topic-index.csv`) are the things that belong to this collection and
   no other: its places, organizations, events, objects, ways of doing things and local figures.
-  They drive the Subject Index page and the "In this interview" list.
+  They drive the Topic Index page and the "In this interview" list.
 
-The subject index is meant as a portrait of the time and place the speakers describe. It is
+The topic index is meant as a portrait of the time and place the speakers describe. It is
 deliberately not a list of everything mentioned: "mother", "school" and "the car" are in every
 collection, and a reader who wants them has the topics and the site's search. Step 5 works
 like this:
@@ -119,15 +119,15 @@ model marked the line as being about it.
   where "British" occurs only in "British Columbia".
 - A note in brackets is shown but not matched: `Boise (Ada County)` finds "Boise".
 - **Fold into** joins a subject to another, with everything it includes.
-- You can skip the AI: "Start from an existing subject-map.csv", or add categories and
+- You can skip the AI: "Start from an existing topic-index.csv", or add categories and
   subjects by hand, and the counts come from the words of the transcripts alone.
 
-Export writes `subject-map.csv` (columns `domain,tag,group,terms`) and adds a `terms` column
+Export writes `topic-index.csv` (columns `domain,tag,group,terms`) and adds a `terms` column
 to each transcript, listing the subjects of each line.
 
 ## Long paragraphs
 
-Search, topics and the subject index all work one paragraph (one row) at a time, so a paragraph
+Search, topics and the topic index all work one paragraph (one row) at a time, so a paragraph
 of 300 words is a blunt result. When a transcript has paragraphs longer than a set number of
 words (230 by default), step 1 says so, and a "Long paragraphs" panel at the top of step 2 can
 break them up. It only ever cuts between sentences; the words are not changed.
@@ -161,7 +161,7 @@ with the repository so that anyone can see how the files were made.
 | `interviews.csv` | One row per interview: the model's summary, the speakers, the topics it found, and what each step did |
 | `topics-found.csv` | The topics the model saw in each interview, before they were combined |
 | `topics.csv` | The final topics, the note used for tagging, what was combined into each, and how many lines carry it |
-| `collection-portrait.md` | The portrait given to the model for the subject index |
+| `collection-portrait.md` | The portrait given to the model for the topic index |
 | `subjects-nominated.csv` | What each interview put forward, with the note on what the speaker says |
 | `subject-decisions.csv` | Every nominated thing and what became of it: an entry, under another entry, or left out and why; your own changes are marked "in review" |
 | `log.csv` | Each AI job: when, which service and model, how many requests, how long |
@@ -195,8 +195,8 @@ interview".
 
 - `js/parse.js` — text to rows, by rule; no browser APIs. `node cli.js file.txt` runs it.
 - `js/readers.js` — file formats to text, and the .zip writer.
-- `js/concepts.js` — the subject index: which lines belong to which subject, the checks on
-  what the model nominates, filing it under headings, and the `subject-map.csv` format. The rules match `_plugins/subject_map_index.rb`. No browser APIs.
+- `js/concepts.js` — the topic index: which lines belong to which subject, the checks on
+  what the model nominates, filing it under headings, and the `topic-index.csv` format. The rules match `_plugins/topic_index.rb`. No browser APIs.
 - `js/split.js` — cutting long paragraphs between sentences, by rule and by checking a model's cuts. No browser APIs.
 - `js/prompts.js` — the instructions and answer formats sent to the model.
 - `node test.js` checks `parse.js`, `concepts.js` and `split.js`. Node is only for developers; using the tool needs nothing but a browser.

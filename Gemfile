@@ -18,3 +18,7 @@ unless Gem.win_platform?
   gem 'image_optim'
   gem 'image_optim_pack'
 end
+
+# the passage search index (rake search_index): this gem only carries the pagefind binary.
+# require: false, so it never hooks into a Jekyll build
+gem 'jekyll-pagefind', require: false

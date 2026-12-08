@@ -1,6 +1,6 @@
 <script>
 /*
- * Subject Index page (markup: _includes/subject-index/page.html).
+ * Topic Index page (markup: _includes/topic-index/page.html).
  *
  * Three ways to a subject:
  *   - search: matches a subject's name, the names gathered under it, and its definition,
@@ -12,14 +12,14 @@
  * links to its line in the interview. The open subject is in the address (?term=), so it
  * can be linked to and the back button works.
  *
- * Data: #si-data lists the categories and subjects; a category's passages are fetched
+ * Data: #ti-data lists the categories and subjects; a category's passages are fetched
  * from <source>/<category-slug>.json when one of its subjects is first opened.
  */
 (function () {
   'use strict';
 
-  const root = document.getElementById('si-root');
-  const source = document.getElementById('si-data');
+  const root = document.getElementById('ti-root');
+  const source = document.getElementById('ti-data');
   if (!root || !source) return;
 
   let categories = [];
@@ -29,12 +29,12 @@
   const ITEMS = root.dataset.items;
   const SHOWN = 4;   // passages shown for an interview before "show all"
   const ui = {
-    search: document.getElementById('si-search'),
-    list: document.getElementById('si-list'),
-    panel: document.getElementById('si-panel'),
-    count: document.getElementById('si-count'),
-    byCategory: document.getElementById('si-by-category'),
-    byName: document.getElementById('si-by-name')
+    search: document.getElementById('ti-search'),
+    list: document.getElementById('ti-list'),
+    panel: document.getElementById('ti-panel'),
+    count: document.getElementById('ti-count'),
+    byCategory: document.getElementById('ti-by-category'),
+    byName: document.getElementById('ti-by-name')
   };
   const pageTitle = document.title;
   const sorter = new Intl.Collator(undefined, { sensitivity: 'base', numeric: true });
@@ -73,12 +73,12 @@
   function termHref(term) { return '?term=' + encodeURIComponent(term.id); }
 
   function termLink(term, note) {
-    const link = el('a', 'si-term');
+    const link = el('a', 'ti-term');
     link.href = termHref(term);
     link.dataset.id = term.id;
     const name = el('span', null, term.label);
     if (note) name.append(el('small', null, note));
-    link.append(name, el('span', 'si-n', term.count.toLocaleString()));
+    link.append(name, el('span', 'ti-n', term.count.toLocaleString()));
     link.setAttribute('aria-label', term.label + ', ' + plural(term.count, 'passage'));
     if (active === term) link.setAttribute('aria-current', 'true');
     return link;
@@ -123,13 +123,13 @@
       const result = search(query);
       ui.count.textContent = plural(result.terms.length, 'subject') + ' found';
       if (result.terms.length) frag.append(termList(result.terms, result.notes));
-      else frag.append(el('p', 'si-none', 'Nothing in the index matches "' + query + '". The search box on an interview page searches its full text.'));
+      else frag.append(el('p', 'ti-none', 'Nothing in the index matches "' + query + '". The search box on an interview page searches its full text.'));
     } else if (order === 'name') {
       ui.count.textContent = plural(terms.length, 'subject');
       let letter = null, group = [];
       const flush = () => {
         if (!group.length) return;
-        frag.append(el('h3', 'si-letter', letter), termList(group));
+        frag.append(el('h3', 'ti-letter', letter), termList(group));
         group = [];
       };
       terms.slice().sort((a, b) => sorter.compare(a.sort, b.sort)).forEach((term) => {
@@ -146,11 +146,11 @@
       categories.forEach((category) => {
         const list = category.terms.filter((term) => term.count);
         if (!list.length) return;
-        const details = el('details', 'si-cat');
+        const details = el('details', 'ti-cat');
         details.dataset.slug = category.slug;
         details.open = !closed || (active && active.category === category);
         const summary = el('summary');
-        summary.append(el('span', null, category.tag), el('span', 'si-n', list.length.toLocaleString()));
+        summary.append(el('span', null, category.tag), el('span', 'ti-n', list.length.toLocaleString()));
         details.append(summary, termList(list));
         frag.append(details);
       });
@@ -169,7 +169,7 @@
   }
 
   function markActive() {
-    ui.list.querySelectorAll('.si-term').forEach((link) => {
+    ui.list.querySelectorAll('.ti-term').forEach((link) => {
       if (active && link.dataset.id === active.id) link.setAttribute('aria-current', 'true');
       else link.removeAttribute('aria-current');
     });
@@ -193,11 +193,11 @@
 
   function welcome() {
     const frag = document.createDocumentFragment();
-    frag.append(el('p', 'si-hint', 'Choose a subject to read what speakers say about it.'));
+    frag.append(el('p', 'ti-hint', 'Choose a subject to read what speakers say about it.'));
     const most = terms.slice().sort((a, b) => b.interviews - a.interviews || b.count - a.count).slice(0, 12);
     if (most.length) {
       frag.append(el('h3', 'h6 text-uppercase text-muted mt-4', 'In the most interviews'));
-      const row = el('p', 'si-links');
+      const row = el('p', 'ti-links');
       most.forEach((term) => {
         const link = el('a', null, term.label);
         link.href = termHref(term);
@@ -210,13 +210,13 @@
   }
 
   function passageItem(o, F, term) {
-    const item = el('li', 'si-passage');
+    const item = el('li', 'ti-passage');
     const quote = el('blockquote');
     const text = el('p');
     if (o[F.found]) text.append(o[F.before] || '', el('mark', null, o[F.match]), o[F.after] || '');
     else text.append(o[F.before] || '');
     quote.append(text);
-    const cite = el('p', 'si-cite');
+    const cite = el('p', 'ti-cite');
     const speaker = String(o[F.speaker] || '').replace(/:$/, '');
     if (speaker) cite.append(el('span', null, speaker), ' · ');
     const link = el('a', null, o[F.timestamp] ? 'Open at ' + o[F.timestamp] : 'Open in the interview');
@@ -235,11 +235,11 @@
     const shown = only ? all.filter((o) => startsWith(o, only)) : all;
 
     const frag = document.createDocumentFragment();
-    const back = el('a', 'si-back d-lg-none', '‹ All subjects');
-    back.href = '#si-list';
+    const back = el('a', 'ti-back d-lg-none', '‹ All subjects');
+    back.href = '#ti-list';
     frag.append(back);
 
-    const eyebrow = el('button', 'si-eyebrow btn btn-link p-0', term.category.tag);
+    const eyebrow = el('button', 'ti-eyebrow btn btn-link p-0', term.category.tag);
     eyebrow.type = 'button';
     eyebrow.title = 'Show this category in the list';
     eyebrow.addEventListener('click', () => {
@@ -247,22 +247,22 @@
       const section = ui.list.querySelector('details[data-slug="' + term.category.slug + '"]');
       if (section) { section.open = true; section.scrollIntoView({ block: 'nearest' }); section.querySelector('summary').focus(); }
     });
-    const heading = el('h3', 'si-title', term.label);
-    heading.id = 'si-title';
+    const heading = el('h3', 'ti-title', term.label);
+    heading.id = 'ti-title';
     heading.tabIndex = -1;
     frag.append(eyebrow, heading);
-    if (term.definition) frag.append(el('p', 'si-definition', term.definition));
-    frag.append(el('p', 'si-summary', plural(term.count, 'passage') + ' in ' + plural(term.interviews, 'interview')));
+    if (term.definition) frag.append(el('p', 'ti-definition', term.definition));
+    frag.append(el('p', 'ti-summary', plural(term.count, 'passage') + ' in ' + plural(term.interviews, 'interview')));
 
     if (term.includes && term.includes.length) {
-      const row = el('p', 'si-includes');
-      row.append(el('span', 'si-key', 'Includes'));
+      const row = el('p', 'ti-includes');
+      row.append(el('span', 'ti-key', 'Includes'));
       term.includes.forEach((name) => {
         const n = all.filter((o) => startsWith(o, name)).length;
-        if (!n) { row.append(el('span', 'si-chip is-empty', name)); return; }
-        const chip = el('button', 'si-chip', name);
+        if (!n) { row.append(el('span', 'ti-chip is-empty', name)); return; }
+        const chip = el('button', 'ti-chip', name);
         chip.type = 'button';
-        chip.append(el('span', 'si-n', String(n)));
+        chip.append(el('span', 'ti-n', String(n)));
         chip.setAttribute('aria-pressed', String(only === name));
         chip.title = only === name ? 'Show every passage' : 'Show only the passages that say "' + name + '"';
         chip.addEventListener('click', () => { only = only === name ? null : name; renderPanel(term, file); });
@@ -272,8 +272,8 @@
     }
 
     if (term.related && term.related.length) {
-      const row = el('p', 'si-links');
-      row.append(el('span', 'si-key', 'See also'));
+      const row = el('p', 'ti-links');
+      row.append(el('span', 'ti-key', 'See also'));
       term.related.forEach((other) => {
         const target = byId.get(other.slug + '/' + other.key);
         if (!target) return;
@@ -292,13 +292,13 @@
       groups.get(o[F.objectid]).push(o);
     });
     const titleOf = (id) => file.titles[id] || id;
-    if (only) frag.append(el('p', 'si-narrowed', 'Showing ' + plural(shown.length, 'passage') + ' that say "' + only + '".'));
+    if (only) frag.append(el('p', 'ti-narrowed', 'Showing ' + plural(shown.length, 'passage') + ' that say "' + only + '".'));
     Array.from(groups.entries()).sort((a, b) => b[1].length - a[1].length || sorter.compare(titleOf(a[0]), titleOf(b[0]))).forEach(([id, list]) => {
-      const section = el('section', 'si-interview');
+      const section = el('section', 'ti-interview');
       const head = el('h4');
       const link = el('a', null, titleOf(id));
       link.href = ITEMS + encodeURIComponent(id) + '.html';
-      head.append(link, el('span', 'si-n', plural(list.length, 'passage')));
+      head.append(link, el('span', 'ti-n', plural(list.length, 'passage')));
       const ul = el('ul', 'list-unstyled');
       list.slice(0, SHOWN).forEach((o) => ul.append(passageItem(o, F, term)));
       section.append(head, ul);
@@ -337,7 +337,7 @@
       const stacked = window.matchMedia('(max-width: 991.98px)').matches;
       if ((options.focus || options.arrive) && (stacked || ui.panel.getBoundingClientRect().top < 0)) ui.panel.scrollIntoView({ block: 'start' });
       if (options.focus) {
-        const heading = document.getElementById('si-title');
+        const heading = document.getElementById('ti-title');
         if (heading) heading.focus({ preventScroll: true });
       }
     }).catch(() => {
@@ -376,7 +376,7 @@
     event.preventDefault();
     clearTimeout(timer);
     renderList();
-    const first = ui.list.querySelector('.si-term');
+    const first = ui.list.querySelector('.ti-term');
     if (first) open(first.dataset.id, { push: true, focus: true });
   });
   ui.byCategory.addEventListener('click', () => setOrder('category'));

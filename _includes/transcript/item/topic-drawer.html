@@ -3,37 +3,37 @@
     "In this interview": the people, places and things this interview mentions, in a drawer
     the reader calls up from the bar above the transcript (the button is in filters.html).
     Nothing on the page changes until they do. Choosing a subject steps through its lines
-    here and links to its passages in the other interviews (the Subject Index page).
+    here and links to its passages in the other interviews (the Topic Index page).
 
-    Shown when the collection has a subject index (_data/subject-map.csv) with something
-    in this interview, unless subject-drawer is false in _data/theme.yml.
-    Data: <subject-map-output>/interviews/<objectid>.json from _plugins/subject_map_index.rb.
+    Shown when the collection has a topic index (_data/topic-index.csv) with something
+    in this interview, unless topic-drawer is false in _data/theme.yml.
+    Data: <topic-index-output>/interviews/<objectid>.json from _plugins/topic_index.rb.
 
 {%- endcomment -%}
-{%- assign sd_output = site.data.theme.subject-map-output | default: 'assets/data/subject-map' -%}
-<div class="offcanvas offcanvas-end subject-drawer d-print-none" tabindex="-1" id="subject-drawer"
-     data-bs-scroll="true" data-bs-backdrop="false" aria-labelledby="subject-drawer-title"
+{%- assign sd_output = site.data.theme.topic-index-output | default: 'assets/data/topic-index' -%}
+<div class="offcanvas offcanvas-end topic-drawer d-print-none" tabindex="-1" id="topic-drawer"
+     data-bs-scroll="true" data-bs-backdrop="false" aria-labelledby="topic-drawer-title"
      data-objectid="{{ page.objectid }}"
      data-source="{{ '/' | append: sd_output | append: '/' | replace: '//', '/' | relative_url }}"
-     data-index="{% unless site.data.theme.subject-index == false %}{{ '/subject-index.html' | relative_url }}{% endunless %}">
+     data-index="{% unless site.data.theme.topic-index == false %}{{ '/topic-index.html' | relative_url }}{% endunless %}">
   <div class="offcanvas-header">
-    <h2 class="offcanvas-title h5" id="subject-drawer-title">In this interview</h2>
+    <h2 class="offcanvas-title h5" id="topic-drawer-title">In this interview</h2>
     <button type="button" class="btn-close" data-bs-dismiss="offcanvas" aria-label="Close"></button>
   </div>
-  <div class="offcanvas-body" id="subject-drawer-body">
+  <div class="offcanvas-body" id="topic-drawer-body">
     <p class="text-muted">Loading…</p>
   </div>
-  <div class="visually-hidden" role="status" aria-live="polite" id="subject-drawer-status"></div>
+  <div class="visually-hidden" role="status" aria-live="polite" id="topic-drawer-status"></div>
 </div>
 <script>
 /* "In this interview" drawer: see the comment at the top of
-   _includes/transcript/item/subject-drawer.html */
+   _includes/transcript/item/topic-drawer.html */
 (function () {
   'use strict';
 
-  var drawer = document.getElementById('subject-drawer');
-  var body = document.getElementById('subject-drawer-body');
-  var status = document.getElementById('subject-drawer-status');
+  var drawer = document.getElementById('topic-drawer');
+  var body = document.getElementById('topic-drawer-body');
+  var status = document.getElementById('topic-drawer-status');
   if (!drawer || !body) return;
 
   var PAGE = drawer.dataset.objectid, SOURCE = drawer.dataset.source, INDEX = drawer.dataset.index;
@@ -64,14 +64,14 @@
     at = -1;
     mark([]);
     var frag = document.createDocumentFragment();
-    frag.appendChild(el('p', 'small text-muted', plural(subjects.length, 'subject') + ' from the collection’s subject index come up in this interview. Choose one to see where.'));
-    var nav = el('nav', 'si-list');
+    frag.appendChild(el('p', 'small text-muted', plural(subjects.length, 'subject') + ' from the collection’s topic index come up in this interview. Choose one to see where.'));
+    var nav = el('nav', 'ti-list');
     nav.setAttribute('aria-label', 'Subjects in this interview');
     var category = null, list = null;
     subjects.forEach(function (subject) {
       if (subject.category !== category) {
         category = subject.category;
-        var details = el('details', 'si-cat');
+        var details = el('details', 'ti-cat');
         details.open = true;
         var summary = el('summary');
         summary.appendChild(el('span', null, category));
@@ -80,10 +80,10 @@
         details.appendChild(list);
         nav.appendChild(details);
       }
-      var button = el('button', 'si-term');
+      var button = el('button', 'ti-term');
       button.type = 'button';
       button.appendChild(el('span', null, subject.label));
-      button.appendChild(el('span', 'si-n', String(subject.lines.length)));
+      button.appendChild(el('span', 'ti-n', String(subject.lines.length)));
       button.setAttribute('aria-label', subject.label + ', ' + plural(subject.lines.length, 'line'));
       button.addEventListener('click', function () { choose(subject); });
       if (focusKey === subject.slug + '/' + subject.key) button.dataset.focus = '1';
@@ -126,7 +126,7 @@
     var heading = el('h3', 'h4 mb-1', subject.label);
     heading.tabIndex = -1;
     frag.appendChild(back);
-    frag.appendChild(el('p', 'si-eyebrow mb-0 text-muted', subject.category));
+    frag.appendChild(el('p', 'ti-eyebrow mb-0 text-muted', subject.category));
     frag.appendChild(heading);
     if (subject.definition) frag.appendChild(el('p', 'mb-1', subject.definition));
 

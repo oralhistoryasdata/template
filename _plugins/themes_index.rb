@@ -1,9 +1,9 @@
 # frozen_string_literal: true
 
 #
-# Topic Visualization index generator
+# Themes index generator
 #
-# Feeds /visualization.html (layout: visualization) and the home page overview. Reads every
+# Feeds /themes.html (layout: themes) and the home page overview. Reads every
 # transcript in _data/transcripts/ and, at build time, writes:
 #
 #   1. <output>/index.json - which lines of which interview carry which tag,
@@ -19,11 +19,11 @@
 # Tags in square brackets are processing notes, not topics, and are skipped.
 #
 # Optional settings in _data/theme.yml (defaults shown):
-#   topic-viz-tags: filters              (filters -> only tags in _data/filters.csv | all)
-#   topic-viz-output: assets/data/topic-viz
-#   topic-viz-transcripts: transcripts   (folder in _data holding the transcript CSVs)
-#   topic-viz-item-path: items           (folder of interview pages; auto-detected from page_gen)
-#   topic-viz-label: auto                (metadata field that names each row; see row_label. A field
+#   themes-tags: filters              (filters -> only tags in _data/filters.csv | all)
+#   themes-output: assets/data/themes
+#   themes-transcripts: transcripts   (folder in _data holding the transcript CSVs)
+#   themes-item-path: items           (folder of interview pages; auto-detected from page_gen)
+#   themes-label: auto                (metadata field that names each row; see row_label. A field
 #                                         other than interviewee/person_name, e.g. title, gives every
 #                                         interview its own row, with the interviewee shown beneath)
 #
@@ -32,7 +32,7 @@ require 'json'
 require 'cgi'
 require 'fileutils'
 
-module TopicViz
+module Themes
   # Order of the values in each passage array written to the tag files.
   FIELDS = %w[line timestamp speaker words].freeze
 
@@ -78,13 +78,13 @@ module TopicViz
     priority :lowest
 
     DEFAULTS = {
-      'topic-viz-tags' => 'filters',
-      'topic-viz-output' => 'assets/data/topic-viz',
-      'topic-viz-transcripts' => 'transcripts',
-      'topic-viz-label' => 'auto'
+      'themes-tags' => 'filters',
+      'themes-output' => 'assets/data/themes',
+      'themes-transcripts' => 'transcripts',
+      'themes-label' => 'auto'
     }.freeze
 
-    # Fields tried in order for a row's name with topic-viz-label: auto.
+    # Fields tried in order for a row's name with themes-label: auto.
     AUTO_LABEL = {
       person: %w[person_name title],   # a display_template: person record
       interview: %w[interviewee title] # an interview with no person record
@@ -93,7 +93,7 @@ module TopicViz
     # Label settings that name rows after people; any other field names each interview.
     PEOPLE_LABELS = %w[auto interviewee person_name].freeze
 
-    # true when topic-viz-label names rows by something other than a person (e.g. title):
+    # true when themes-label names rows by something other than a person (e.g. title):
     # then every interview is its own row and the page says who is speaking beneath it.
     def self.by_interview?(setting)
       field = setting.to_s.strip.downcase
@@ -104,15 +104,15 @@ module TopicViz
       theme = site.data['theme'].is_a?(Hash) ? site.data['theme'] : {}
       cfg = DEFAULTS.merge(theme.select { |key, value| DEFAULTS.key?(key) && !value.nil? })
 
-      transcripts = site.data[cfg['topic-viz-transcripts']]
+      transcripts = site.data[cfg['themes-transcripts']]
       unless transcripts.is_a?(Hash) && !transcripts.empty?
-        Jekyll.logger.warn 'Topic Viz:', "no transcripts in _data/#{cfg['topic-viz-transcripts']}, skipping."
+        Jekyll.logger.warn 'Themes:', "no transcripts in _data/#{cfg['themes-transcripts']}, skipping."
         return
       end
 
       filters = load_filters(site)
-      only_filters = cfg['topic-viz-tags'].to_s.strip.downcase == 'filters'
-      items, people = load_metadata(site, cfg['topic-viz-label'])
+      only_filters = cfg['themes-tags'].to_s.strip.downcase == 'filters'
+      items, people = load_metadata(site, cfg['themes-label'])
 
       tags = {}       # slug => { spellings, lines (count), interviews, passages }
       interviews = [] # one entry per transcript, in id order
@@ -167,10 +167,10 @@ module TopicViz
       publish(site, cfg, tags, interviews, people, filters)
 
       skipped.each do |name, ids|
-        Jekyll.logger.warn 'Topic Viz:', "skipped tag #{name} found in #{ids.size} transcript(s): #{ids.join(', ')}"
+        Jekyll.logger.warn 'Themes:', "skipped tag #{name} found in #{ids.size} transcript(s): #{ids.join(', ')}"
       end
       unless missing.empty?
-        Jekyll.logger.warn 'Topic Viz:', "no metadata row for #{missing.join(', ')}; left out of the visualization."
+        Jekyll.logger.warn 'Themes:', "no metadata row for #{missing.join(', ')}; left out of the Themes page."
       end
     end
 
@@ -196,7 +196,7 @@ module TopicViz
 
     # items:  objectid => { 'title', 'person' (id of the row the interview is grouped under) }
     # people: id => display name
-    # A row's name: with topic-viz-label: auto, the first filled-in field of
+    # A row's name: with themes-label: auto, the first filled-in field of
     # AUTO_LABEL; with a field name (e.g. title), that field. Either way an empty
     # value falls back to title, and only then to the objectid.
     def row_label(row, kind, setting)
@@ -240,8 +240,8 @@ module TopicViz
     end
 
     def publish(site, cfg, tags, interviews, people, filters)
-      by_interview = Generator.by_interview?(cfg['topic-viz-label'])
-      out_dir = cfg['topic-viz-output'].to_s.gsub(%r{\A/+|/+\z}, '')
+      by_interview = Generator.by_interview?(cfg['themes-label'])
+      out_dir = cfg['themes-output'].to_s.gsub(%r{\A/+|/+\z}, '')
 
       ordered = tags.sort_by { |slug, tag| [-tag['count'], slug] }
       tag_index = {}
@@ -280,14 +280,14 @@ module TopicViz
         site.static_files << GeneratedFile.new(site, out_dir, "#{slug}.json", JSON.generate(payload))
       end
 
-      site.data['topic_viz'] = { 'tags' => tag_rows.size, 'interviews' => interviews.size, 'output' => out_dir,
+      site.data['themes'] = { 'tags' => tag_rows.size, 'interviews' => interviews.size, 'output' => out_dir,
                                  'rows' => by_interview ? 'title' : 'name' }
-      Jekyll.logger.info 'Topic Viz:', "#{tags.values.sum { |tag| tag['count'] }} tagged passages across " \
+      Jekyll.logger.info 'Themes:', "#{tags.values.sum { |tag| tag['count'] }} tagged passages across " \
                                        "#{tag_rows.size} tags and #{interviews.size} interviews."
     end
 
     def item_base(site)
-      dir = site.data.dig('theme', 'topic-viz-item-path').to_s.strip
+      dir = site.data.dig('theme', 'themes-item-path').to_s.strip
       if dir.empty?
         generators = Array(site.config['page_gen']).select { |gen| gen.is_a?(Hash) }
         match = generators.find { |gen| gen['data'].to_s == site.config['metadata'].to_s } || generators.first

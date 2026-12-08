@@ -22,9 +22,9 @@
         </div>
 
         <div class="col-lg-7">
-          {% if site.data.filters and site.data.theme.home-page-visualization != false %}
-          {% include transcript/index/viz-overview.html height="450px" %}
-          <p class="home-viz-note mb-0">Interviews colored by topic.</p>
+          {% if site.data.filters and site.data.theme.home-page-themes != false %}
+          {% include transcript/index/themes-overview.html height="450px" %}
+          <p class="home-themes-note mb-0">Interviews colored by theme.</p>
           {% else %}
           {% include feature/image.html objectid=site.data.theme.featured-image caption=false link="browse.html" alt=site.data.theme.featured-image-alt-text %}
           {% endif %}

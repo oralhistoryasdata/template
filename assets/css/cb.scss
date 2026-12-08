@@ -61,11 +61,11 @@ $theme-link-color: {{ site.data.theme.link-color | default: '""' }};
 /* pull in Oral History as Data styles to override everything but Custom style changes */
 @use "ohd";
 
-/* topic visualization page and the interview page topic bar */
-@use "topic-viz";
+/* Themes page and the interview page theme bar */
+@use "themes";
 
-/* subject index page and the "In this interview" list on interview pages */
-@use "subject-index";
+/* topic index page and the "In this interview" list on interview pages */
+@use "topic-index";
 
 {% if ohd-look %}/* the OHD fonts (off with base-layout: CB in theme.yml) */
 @use "ohd-look" with (

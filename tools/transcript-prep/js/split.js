@@ -3,7 +3,7 @@
  * run under Node for testing (see test.js).
  *
  * A "cell" in an OHD transcript is one row: one paragraph. Search, the topic bar and the
- * subject index all work a row at a time, so a very long row is a blunt instrument. This
+ * topic index all work a row at a time, so a very long row is a blunt instrument. This
  * proposes where to cut one, always between sentences, and writes the pieces as rows.
  *
  *   OHDSplit.wordCount(row)                     words in a row, without markup

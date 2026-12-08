@@ -1,0 +1,76 @@
+---
+# Full-text passage search (Pagefind), laid out like Browse: search box, active-filter chips,
+# a Filters sidebar (offcanvas on small screens) and results. Results are grouped by interview.
+# The index is built by utilities/build_search_index.rb (rake search_index), one record per passage.
+# Script: _includes/js/passage-search-js.html
+layout: page
+---
+{%- include transcript/topic-colors.html -%}
+{%- assign base = '/' | relative_url -%}
+<div id="ps-root" data-base="{{ base }}" data-index="{{ '/topic-index.html' | relative_url }}">
+  {{ content }}
+
+  <form role="search" aria-label="Search the interviews" id="ps-form" class="mt-3">
+    <label for="ps-q" class="form-label">Search every passage in the interviews</label>
+    <div class="input-group input-group-lg browse-search-group">
+      <input id="ps-q" type="search" class="form-control" autocomplete="off" enterkeyhint="search">
+      <button class="btn btn-primary" type="submit">Search</button>
+    </div>
+  </form>
+
+  <div id="ps-active" class="d-flex flex-wrap align-items-center gap-2 my-3" hidden>
+    <span id="ps-active-label">Active filters:</span>
+    <ul id="ps-chips" class="list-unstyled d-flex flex-wrap gap-2 mb-0" aria-labelledby="ps-active-label"></ul>
+    <button type="button" id="ps-clear" class="btn btn-sm btn-link">Clear all</button>
+  </div>
+
+  <div class="row mt-3">
+    <div class="col-lg-3">
+      <button type="button" class="btn btn-outline-secondary d-lg-none mb-3" data-bs-toggle="offcanvas" data-bs-target="#ps-filters" aria-controls="ps-filters">Filters <span id="ps-filter-count"></span></button>
+      <aside class="offcanvas-lg offcanvas-start" tabindex="-1" id="ps-filters" aria-labelledby="ps-filters-heading">
+        <div class="offcanvas-header justify-content-end">
+          <button type="button" class="btn-close" data-bs-dismiss="offcanvas" data-bs-target="#ps-filters" aria-label="Close filters"></button>
+        </div>
+        <div class="offcanvas-body d-block">
+          <h2 id="ps-filters-heading" class="h4">Filters</h2>
+          <div id="ps-facets"></div>
+        </div>
+      </aside>
+    </div>
+
+    <section class="col-lg-9" aria-labelledby="ps-results-heading">
+      {%- if site.data.topic_index and site.data.topic_index.size > 0 %}
+      <div id="ps-explore">
+        <div class="ps-band mb-4" role="region" aria-labelledby="ps-names-h">
+          <div class="d-flex flex-wrap align-items-baseline justify-content-between gap-2">
+            <h2 class="h4 mb-1" id="ps-names-h">Topic Index</h2>
+            <span><a href="{{ '/topic-index.html' | relative_url }}">Open the index &rarr;</a></span>
+          </div>
+          <p class="text-body-secondary mb-2">Names that come up across the interviews. Select one to read its passages.</p>
+          <ul class="list-unstyled d-flex flex-wrap gap-2 mb-0" id="ps-top-terms"></ul>
+        </div>
+        <p class="mb-0"><a href="{{ '/themes.html' | relative_url }}">See where each theme comes up across the interviews &rarr;</a></p>
+      </div>
+      {%- endif %}
+
+      <div id="ps-results-head" class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3" hidden>
+        <h2 id="ps-results-heading" class="h4 mb-0" tabindex="-1" role="status" aria-live="polite">Results</h2>
+        <div class="d-flex align-items-center gap-2">
+          <label for="ps-sort" class="text-nowrap">Sort by</label>
+          <select id="ps-sort" class="form-select">
+            <option value="count">Most passages</option>
+            <option value="alpha">Interview A–Z</option>
+          </select>
+        </div>
+      </div>
+      <div id="ps-results"></div>
+      <div class="text-center my-4"><button type="button" class="btn btn-outline-primary" id="ps-more" hidden>Show more interviews</button></div>
+      <div id="ps-msg" class="text-body-secondary" role="status"></div>
+    </section>
+  </div>
+
+  <script type="application/json" id="ps-colors">{
+    {%- for f in site.data.filters -%}{%- assign ci = forloop.index0 | modulo: 20 -%}{{ f.tag | downcase | jsonify }}: {{ topic-palette[ci] | jsonify }}{% unless forloop.last %},{% endunless %}{%- endfor -%}
+  }</script>
+</div>
+{%- include js/passage-search-js.html -%}

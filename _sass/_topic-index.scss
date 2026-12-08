@@ -1,6 +1,6 @@
-/* Subject Index page (layout: subject-index) and the "In this interview" list on
-   interview pages. Markup: _includes/subject-index/page.html and
-   _includes/transcript/item/subject-drawer.html. */
+/* Topic Index page (layout: topic-index) and the "In this interview" list on
+   interview pages. Markup: _includes/topic-index/page.html and
+   _includes/transcript/item/topic-drawer.html. */
 
 .si {
     display: grid;
@@ -11,7 +11,7 @@
 }
 
 // the list: stays in view while the passages scroll
-.si-side {
+.ti-side {
     position: sticky;
     top: 1rem;
     display: flex;
@@ -19,7 +19,7 @@
     max-height: calc(100vh - 2rem);
 }
 
-.si-list {
+.ti-list {
     overflow-y: auto;
     margin-top: 0.75rem;
     padding-right: 0.25rem;
@@ -30,7 +30,7 @@
     }
 }
 
-.si-cat {
+.ti-cat {
     border-bottom: 1px solid var(--bs-border-color);
 
     summary {
@@ -58,14 +58,14 @@
     }
 }
 
-.si-letter {
+.ti-letter {
     margin: 0.9rem 0 0.2rem 0.25rem;
     font-size: 0.85rem;
     font-weight: 700;
     color: var(--bs-secondary-color);
 }
 
-.si-n {
+.ti-n {
     flex: none;
     font-size: 0.8rem;
     font-weight: 400;
@@ -73,7 +73,7 @@
     color: var(--bs-secondary-color);
 }
 
-.si-term {
+.ti-term {
     display: flex;
     justify-content: space-between;
     align-items: baseline;
@@ -98,24 +98,24 @@
         background: var(--bs-primary);
         color: #fff;
 
-        .si-n,
+        .ti-n,
         small {
             color: inherit;
         }
     }
 }
 
-.si-none,
-.si-hint {
+.ti-none,
+.ti-hint {
     color: var(--bs-secondary-color);
 }
 
-.si-none {
+.ti-none {
     padding: 0.75rem 0.25rem;
 }
 
 // the open subject
-.si-panel {
+.ti-panel {
     min-width: 0;
     max-width: 44rem;
     scroll-margin-top: 1rem;
@@ -129,12 +129,12 @@
     }
 }
 
-.si-back {
+.ti-back {
     display: inline-block;
     margin-bottom: 0.75rem;
 }
 
-.si-eyebrow {
+.ti-eyebrow {
     font-size: 0.8rem;
     font-weight: 700;
     letter-spacing: 0.04em;
@@ -142,7 +142,7 @@
     text-decoration: none;
 }
 
-.si-title {
+.ti-title {
     margin: 0.1rem 0 0.25rem;
     font-size: 1.9rem;
 
@@ -151,16 +151,16 @@
     }
 }
 
-.si-definition {
+.ti-definition {
     margin-bottom: 0.25rem;
     font-size: 1.05rem;
 }
 
-.si-summary {
+.ti-summary {
     color: var(--bs-secondary-color);
 }
 
-.si-key {
+.ti-key {
     margin-right: 0.25rem;
     font-size: 0.8rem;
     font-weight: 700;
@@ -169,8 +169,8 @@
     color: var(--bs-secondary-color);
 }
 
-.si-includes,
-.si-links {
+.ti-includes,
+.ti-links {
     display: flex;
     flex-wrap: wrap;
     align-items: baseline;
@@ -178,14 +178,14 @@
     margin-bottom: 0.6rem;
 }
 
-.si-links a:not(:last-child)::after {
+.ti-links a:not(:last-child)::after {
     content: "\00B7";
     display: inline-block;
     margin-left: 0.5rem;
     color: var(--bs-secondary-color);
 }
 
-.si-chip {
+.ti-chip {
     display: inline-flex;
     align-items: baseline;
     gap: 0.35rem;
@@ -206,22 +206,22 @@
         background: var(--bs-primary);
         color: #fff;
 
-        .si-n {
+        .ti-n {
             color: inherit;
         }
     }
 }
 
-button.si-chip:hover {
+button.ti-chip:hover {
     border-color: var(--bs-primary);
 }
 
-.si-narrowed {
+.ti-narrowed {
     font-size: 0.9rem;
     color: var(--bs-secondary-color);
 }
 
-.si-interview {
+.ti-interview {
     margin-top: 1.75rem;
     padding-top: 1rem;
     border-top: 1px solid var(--bs-border-color);
@@ -236,7 +236,7 @@ button.si-chip:hover {
     }
 }
 
-.si-passage {
+.ti-passage {
     margin-bottom: 1.1rem;
 
     blockquote {
@@ -257,7 +257,7 @@ button.si-chip:hover {
     }
 }
 
-.si-cite {
+.ti-cite {
     margin: 0.2rem 0 0 0.9rem;
     padding-left: 3px;
     font-size: 0.88rem;
@@ -270,12 +270,12 @@ button.si-chip:hover {
         gap: 1.5rem;
     }
 
-    .si-side {
+    .ti-side {
         position: static;
         max-height: none;
     }
 
-    .si-list {
+    .ti-list {
         max-height: 60vh;
     }
 }
@@ -287,18 +287,18 @@ button.si-chip:hover {
 }
 
 /* "In this interview": the subjects of one interview, in a drawer the reader calls up */
-.subject-drawer {
+.topic-drawer {
     --bs-offcanvas-width: min(24rem, 92vw);
 
     .offcanvas-body {
         padding-top: 0;
     }
 
-    .si-list {
+    .ti-list {
         margin-top: 0.75rem;
     }
 
-    .si-term {
+    .ti-term {
         width: 100%;
         border: 0;
         background: none;

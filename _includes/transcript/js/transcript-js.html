@@ -12,7 +12,7 @@
  *  - URL: ?filter=<topic-slug>  ?q=<search>  ?line=<line id>  (or #<line id>)
  *
  * Kept for markup and customizations written against earlier versions:
- *   filterLines(slug)  vizFilter(slug | 'all')  searchLines(text)  resetVals()  scrollToLine(lineId)
+ *   filterLines(slug)  themeFilter(slug | 'all')  searchLines(text)  resetVals()  scrollToLine(lineId)
  */
 (function () {
   'use strict';
@@ -313,7 +313,7 @@
   /* ---------- earlier function names ---------- */
 
   window.filterLines = setTopic;
-  window.vizFilter = setTopic;
+  window.themeFilter = setTopic;
   window.searchLines = setQuery;
   window.resetVals = clearAll;
   window.scrollToLine = function (lineId) { return goToLine(lineId); };

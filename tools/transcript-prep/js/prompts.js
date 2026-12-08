@@ -261,11 +261,11 @@
     }
   };
 
-  /* ---------- the subject index ---------- */
+  /* ---------- the topic index ---------- */
 
   // What the index is for. Every request in this step carries it.
   var PURPOSE = [
-    'You are helping an oral history project build a subject index for a public web exhibit of its interviews.',
+    'You are helping an oral history project build a topic index for a public web exhibit of its interviews.',
     'The index is not an inventory of everything mentioned. It is a portrait of the particular time, place and way of life these narrators describe: the things a reader could learn about here and not in any other collection.',
     'Answer only with the JSON object described.'
   ].join('\n');
@@ -304,7 +304,7 @@
     system: PURPOSE + '\nEach interview is given as numbered lines: [line number] SPEAKER: text. Refer to passages by line number. Never rewrite the transcript.',
     user: function (interview, part, portrait, limit) {
       return portraitBlock(portrait).concat([
-        'Read this ' + (part ? 'part of an ' : '') + 'interview and nominate what belongs in the subject index.',
+        'Read this ' + (part ? 'part of an ' : '') + 'interview and nominate what belongs in the topic index.',
         '',
         'PLACES. List every named place that something is said about: towns, rivers, camps, streets, buildings, farms, districts. Places do not count toward the limit below.',
         '',
@@ -355,7 +355,7 @@
     system: PURPOSE,
     user: function (portrait, names) {
       return portraitBlock(portrait).concat([
-        'Below is everything nominated for the subject index of this collection, with the number of interviews each came from.',
+        'Below is everything nominated for the topic index of this collection, with the number of interviews each came from.',
         'Propose between 5 and 9 categories for a reader to browse. Name them for this collection, not for collections in general: "The mills and the woods" rather than "Work"; "Fires, floods and the mines" rather than "Events". A category should hold at least five of the things listed; use fewer categories when the list is short.',
         'Places have their own category, called "Places", which is made already: do not propose one for them.',
         'For each category give its name (at most five words) and one sentence on what belongs in it.',
@@ -391,7 +391,7 @@
     // categories: "1. Name: what belongs"; items: "12. name [kind], 3 interviews. Speakers say: ..."; existing: "category number: label; label"
     user: function (portrait, categories, items, existing) {
       return portraitBlock(portrait).concat([
-        'Below are numbered things nominated for the subject index, and the categories of the index. Make index entries from them.',
+        'Below are numbered things nominated for the topic index, and the categories of the index. Make index entries from them.',
         '',
         'An entry is one thing a reader would look up. For each entry give:',
         '- category: the number of the category it belongs in.',

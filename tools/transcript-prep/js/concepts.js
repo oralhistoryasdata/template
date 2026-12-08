@@ -1,14 +1,14 @@
 /*
- * The subject index: specific things (people, places, organizations, events, tools,
+ * The topic index: specific things (people, places, organizations, events, tools,
  * practices) gathered under headings a reader would look up, with the names folded into
  * each ("Alcohol" includes whiskey, moonshine, drinking).
  *
  *   subjects: [{ tag, domain, terms: [{ label, includes: [], excludes: [], definition, group, sources: [] }] }]
  *
  * This file finds which lines of which interviews belong to which term, by the same rules
- * as the site's _plugins/subject_map_index.rb, checks what a model nominated for the index
+ * as the site's _plugins/topic_index.rb, checks what a model nominated for the index
  * against the transcripts, files it under headings, and reads and writes
- * _data/subject-map.csv (domain, tag, group, terms). No browser APIs: `node` can run it.
+ * _data/topic-index.csv (domain, tag, group, terms). No browser APIs: `node` can run it.
  *
  * A term in the CSV:   Label = also this | and this | -but not this phrase: A definition
  *   - a line belongs to the term when it holds the label or any included name, as a whole
@@ -284,7 +284,7 @@
     return decisions;
   }
 
-  /* ---------- _data/subject-map.csv ---------- */
+  /* ---------- _data/topic-index.csv ---------- */
 
   // the characters that separate things in a terms cell cannot be part of a name
   function plain(text) { return squeeze(String(text || '').replace(/[;=|:]/g, ' ')); }
@@ -310,7 +310,7 @@
     return text;
   }
 
-  /** subjects -> records for _data/subject-map.csv, one row per category and group */
+  /** subjects -> records for _data/topic-index.csv, one row per category and group */
   function toRecords(subjects) {
     var records = [['domain', 'tag', 'group', 'terms']];
     subjects.forEach(function (category) {
@@ -328,7 +328,7 @@
     return records;
   }
 
-  /** records of a subject-map.csv -> subjects. Rows for the same tag are merged, in file order. */
+  /** records of a topic-index.csv -> subjects. Rows for the same tag are merged, in file order. */
   function fromRecords(records) {
     var header = (records[0] || []).map(function (name) { return squeeze(name).toLowerCase(); });
     var at = { domain: header.indexOf('domain'), tag: header.indexOf('tag'), group: header.indexOf('group'), terms: header.indexOf('terms') };

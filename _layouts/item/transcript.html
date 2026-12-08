@@ -15,7 +15,7 @@ gallery: true
 {% assign items = site.data.transcripts[page.objectid] %}
 {% endif %}
 
-{%- comment -%} if using color-coded visualization find all words used in the subject metadata {%- endcomment -%}
+{%- comment -%} if using the Themes page find all words used in the subject metadata {%- endcomment -%}
 {% if site.data.filters %}
 {% include transcript/style/filter-style.html %}
 {%- assign min-count = 1 -%}
@@ -66,7 +66,7 @@ endcapture -%}
           </div>{% endif %}
         </div>
         {% if site.data.filters and uniqueSubjects.size > 0 %}
-        {% include transcript/item/transcript-viz.html %}
+        {% include transcript/item/transcript-themes.html %}
         {% endif %}
   </div>
   </div>

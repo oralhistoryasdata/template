@@ -4,7 +4,7 @@ require('./js/concepts.js');
 var assert = require('assert');
 var C = globalThis.OHDConcepts, P = globalThis.OHDParse;
 
-// subject-map.csv, as written in oral-history-collections-template
+// topic-index.csv, as written in oral-history-collections-template
 var csv = [
   'domain,tag,group,terms',
   'Culture,Ethnicities,,British = England | London | -British Columbia ; Chinese = China | -china ; Polish = Poland | -polish',

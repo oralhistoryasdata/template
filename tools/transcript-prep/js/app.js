@@ -4,7 +4,7 @@
  *   2  rows -> candidate topics -> one topic list, and an index for each interview   (js/prompts.js, js/providers.js)
  *   3  the person edits the topic list
  *   4  topic list + rows -> tags on rows
- *   5  rows -> names of things -> a subject index the person edits   (js/concepts.js)
+ *   5  rows -> names of things -> a topic index the person edits   (js/concepts.js)
  *   6  files for the site
  *
  * The model answers with line numbers only; applyRanges() below is the one place its
@@ -27,12 +27,12 @@
     target: 14,
     splitWords: 230,    // a paragraph longer than this many words may be split (js/split.js)
     wantIndex: false,   // also write _data/indexes/<objectid>.csv
-    subjects: [],       // the subject index: [{ tag, domain, terms: [{ label, includes, excludes, definition, group, sources }] }]
-    portrait: '',       // a paragraph on what the collection is; steers the subject index
+    subjects: [],       // the topic index: [{ tag, domain, terms: [{ label, includes, excludes, definition, group, sources }] }]
+    portrait: '',       // a paragraph on what the collection is; steers the topic index
     portraitBy: '',     // 'model' or 'person'
-    limit: 20,          // things other than places that one interview may put forward for the subject index
-    headings: [],       // the headings a model proposed for the subject index, with what belongs in each
-    decisions: [],      // what became of each thing nominated for the subject index (see standing)
+    limit: 20,          // things other than places that one interview may put forward for the topic index
+    headings: [],       // the headings a model proposed for the topic index, with what belongs in each
+    decisions: [],      // what became of each thing nominated for the topic index (see standing)
     log: [],            // each AI job that was run: when, with which model, how many requests
     ai: { preset: 'claude', format: 'anthropic', base: '', key: '', model: '', chunk: 40000, remember: false },
     site: null     // set when the page is served by serve.py
@@ -1195,7 +1195,7 @@
     var where = subjects ? locate() : null;
     var files = readyFiles().map(function (file) {
       var rows = file.parsed.rows;
-      // the terms column: the subjects each line belongs to, for the site's subject index
+      // the terms column: the subjects each line belongs to, for the site's topic index
       if (subjects) {
         rows = rows.map(function (row, n) {
           var copy = Object.assign({}, row);
@@ -1205,7 +1205,7 @@
       }
       return { name: '_data/transcripts/' + file.id + '.csv', text: OHDParse.toCsv(rows, file.names) };
     });
-    if (subjects) files.push({ name: '_data/subject-map.csv', text: OHDParse.recordsToCsv(OHDConcepts.toRecords(state.subjects)) });
+    if (subjects) files.push({ name: '_data/topic-index.csv', text: OHDParse.recordsToCsv(OHDConcepts.toRecords(state.subjects)) });
     if (withTopics && state.topics.length) {
       files.push({ name: '_data/filters.csv', text: OHDParse.recordsToCsv([['tag', 'description']].concat(state.topics.map(function (t) { return [t.tag, t.description]; }))) });
     }
@@ -1228,10 +1228,10 @@
       '',
       '1. Copy the files in _data/transcripts/ into your site\'s _data/transcripts/ folder.',
       withTopics ? '2. Copy _data/filters.csv into your site\'s _data/ folder (it replaces the list of topics).' : '2. (No topics were exported.)',
-      subjects ? '   Copy _data/subject-map.csv into your site\'s _data/ folder: it is the subject index. The transcripts have a "terms" column that goes with it.' : null,
+      subjects ? '   Copy _data/topic-index.csv into your site\'s _data/ folder: it is the topic index. The transcripts have a "terms" column that goes with it.' : null,
       indexed ? '   Copy the files in _data/indexes/ into your site\'s _data/indexes/ folder: each is the "Index" tab of one interview.' : null,
       withTopics ? '   The _processing/ folder is a record of how these files were made: what the AI model wrote about each interview,' : null,
-      withTopics ? '   the topics it proposed, and what was kept and left out of the subject index. Start with _processing/README.md.' : null,
+      withTopics ? '   the topics it proposed, and what was kept and left out of the topic index. Start with _processing/README.md.' : null,
       '3. metadata-starter.csv has one row per interview. Copy its rows into your site\'s metadata CSV,',
       '   fill in the blanks (date, location, a link to the audio or video in object_location), and check',
       '   the names and descriptions, which were drafted by an AI model.',
@@ -1259,7 +1259,7 @@
       }).catch(fail);
   }
 
-  /* ---------- step 5: the subject index ---------- */
+  /* ---------- step 5: the topic index ---------- */
 
   var PLACES = 'Places';
   var LOT = 120;   // nominated things filed in one request
@@ -1315,7 +1315,7 @@
     run.phase('From the summaries of ' + plural(readyFiles().length, 'interview'));
     portraitRequest(run).then(function () {
       run.end('Done.');
-      say('A portrait is drafted. Change it until it says what the collection is; the subject index is chosen to fit it.', '', true);
+      say('A portrait is drafted. Change it until it says what the collection is; the topic index is chosen to fit it.', '', true);
     }).catch(function (error) {
       if (run.stopped || error.stopped) { run.end('Stopped.'); return; }
       run.end('Stopped because of a problem.', true);
@@ -1373,7 +1373,7 @@
     return item.n + '. ' + item.name + ' [' + item.kind + '], ' + plural(item.nominated, 'interview') + '.' + (says ? ' Speakers say: ' + says : '');
   }
 
-  // nominations -> the subject index: headings decided once, then the things filed under them a lot at a time
+  // nominations -> the topic index: headings decided once, then the things filed under them a lot at a time
   function assemble(run) {
     var all = candidates();
     var decisions = all.filter(function (item) { return item.dropped; }).map(function (item) {
@@ -1459,14 +1459,14 @@
     if (busy || !connectionReady()) return;
     var files = readyFiles();
     if (!files.length) { say('Add at least one transcript first.'); go(1); return; }
-    if (subjectTerms().length && !window.confirm('Make the subject index again? It replaces the list below, with the changes you have made to it.')) return;
+    if (subjectTerms().length && !window.confirm('Make the topic index again? It replaces the list below, with the changes you have made to it.')) return;
     setPortrait($('portrait').value, state.portrait === $('portrait').value.trim() ? state.portraitBy : 'person');
     var plan = (read ? files.filter(function (file) { return !file.nominated; }) : []).map(function (file) {
       var chunks = parts(file, 0);
       return { file: file, chunks: chunks, count: chunks.length };
     });
     var portrait = !state.portrait && !!summaryListing();
-    var run = startRun({ name: 'Making the subject index', step: 5, box: $('subject-progress'), plan: plan, extra: 1 + (portrait ? 1 : 0) });
+    var run = startRun({ name: 'Making the topic index', step: 5, box: $('subject-progress'), plan: plan, extra: 1 + (portrait ? 1 : 0) });
     var again = 'Stopped. The interviews already read are kept; press the button again to carry on.';
     var work = function (entry) {
       return nominateOne(entry.file, entry.chunks, run).then(function () {
@@ -1570,7 +1570,7 @@
   function loadSubjects(file) {
     file.text().then(function (text) {
       var subjects = OHDConcepts.fromRecords(OHDParse.parseCsv(text));
-      if (!subjects) throw new Error('That file has no "tag" and "terms" columns, so it is not a subject-map.csv.');
+      if (!subjects) throw new Error('That file has no "tag" and "terms" columns, so it is not a topic-index.csv.');
       if (subjectTerms().length && !window.confirm('Replace the list of subjects below with the one in ' + file.name + '?')) return;
       state.subjects = subjects;
       located = null;
@@ -1795,7 +1795,7 @@
       out.push({ name: '_processing/topics.csv', text: csv(topics) });
     }
 
-    // the subject index: what each interview put forward, and what became of it
+    // the topic index: what each interview put forward, and what became of it
     var nominated = [['objectid', 'name', 'kind', 'what_the_speaker_says', 'lines']];
     files.forEach(function (file) { (file.nominated || []).forEach(function (item) { nominated.push([file.id, item.name, item.kind, item.says || '', item.lines.join(' ')]); }); });
     if (nominated.length > 1) out.push({ name: '_processing/subjects-nominated.csv', text: csv(nominated) });
@@ -1809,7 +1809,7 @@
     }
     if (state.portrait) out.push({ name: '_processing/collection-portrait.md', text: '# Portrait of the collection\n\n' +
       (state.portraitBy === 'model' ? 'Drafted by an AI model from the interview summaries.' : 'Written or edited by a person.') +
-      ' The subject index was chosen to fit it.\n\n' + state.portrait + '\n' });
+      ' The topic index was chosen to fit it.\n\n' + state.portrait + '\n' });
 
     if (state.log.length) {
       var log = [['started', 'job', 'step', 'service', 'model', 'interviews_read', 'requests', 'seconds', 'outcome']];
@@ -1830,8 +1830,8 @@
       '- `interviews.csv`: one row per interview. The summary and the names of the speakers were written by the model in step 2; the counts show what each later step did with that interview.'];
     if (has('topics-found.csv')) lines.push('- `topics-found.csv`: the topics the model saw in each interview on its own, with the number of lines on each, before they were combined.');
     if (has('topics.csv')) lines.push('- `topics.csv`: the collection\'s topics as exported, the note used for tagging, which of the topics found were combined into each, and how many lines and interviews carry it.');
-    if (has('collection-portrait.md')) lines.push('- `collection-portrait.md`: the paragraph describing the collection that was given to the model with every request for the subject index.');
-    if (has('subjects-nominated.csv')) lines.push('- `subjects-nominated.csv`: what the model put forward for the subject index from each interview, with its one-sentence note on what the speaker says.');
+    if (has('collection-portrait.md')) lines.push('- `collection-portrait.md`: the paragraph describing the collection that was given to the model with every request for the topic index.');
+    if (has('subjects-nominated.csv')) lines.push('- `subjects-nominated.csv`: what the model put forward for the topic index from each interview, with its one-sentence note on what the speaker says.');
     if (has('subject-decisions.csv')) lines.push('- `subject-decisions.csv`: every nominated thing once, and what became of it: an entry, filed under another entry, or left out and why.');
     if (has('log.csv')) lines.push('- `log.csv`: each AI job that was run: when, against which service and model, how many requests, how long.');
 
@@ -1848,7 +1848,7 @@
       var terms = subjectTerms(), where = locate().counts;
       var single = terms.filter(function (term) { return where.get(term).interviews === 1; }).length;
       var none = terms.filter(function (term) { return !where.get(term).passages; }).length;
-      lines.push('', '## The subject index', '',
+      lines.push('', '## The topic index', '',
         'The index is meant as a portrait of what is particular to this collection, not a list of everything mentioned. Each interview could put forward every named place and up to ' + state.limit + ' other things. A program then left out names that are not used in the transcripts and names made only of everyday words; the model filed the rest under headings it proposed, and left out what it judged ordinary. The list was then open to review by a person, whose changes are marked "in review" in `subject-decisions.csv`.', '',
         '- Nominated: ' + plural(decisions.length, 'different thing') + ' (' + plural(count(function (d) { return d.kind === 'place'; }), 'place') + ').',
         '- Entries in the index: ' + plural(terms.length, 'subject') + ' under ' + plural(state.subjects.length, 'heading') + '. ' + count(function (d) { return d.decision === 'under'; }) + ' more names are filed under another entry.',
@@ -1885,11 +1885,11 @@
     var add = function (path, what, missing) {
       list.appendChild(el('li', { class: missing ? 'missing' : '' }, el('code', { text: path }), el('span', { text: what })));
     };
-    add('_data/transcripts/', plural(files.length, 'transcript') + ', ' + (tagged ? tagged + ' with topic tags' : 'not tagged with topics') + (subjects ? ', each with a terms column for the subject index' : ''));
+    add('_data/transcripts/', plural(files.length, 'transcript') + ', ' + (tagged ? tagged + ' with topic tags' : 'not tagged with topics') + (subjects ? ', each with a terms column for the topic index' : ''));
     add('_data/filters.csv', state.topics.length ? plural(state.topics.length, 'topic') : 'Not included: no topics yet (steps 2 and 3)', !state.topics.length);
     add('_data/indexes/', indexed ? 'An index for ' + plural(indexed, 'interview') : 'Not included: no indexes (tick the box in step 2)', !indexed);
-    add('_data/subject-map.csv', subjects ? plural(subjects, 'subject') + ' in ' + state.subjects.length + (state.subjects.length === 1 ? ' category' : ' categories') : 'Not included: no subject index (step 5)', !subjects);
-    add('_processing/', 'A record of how the files were made: interview summaries, the topics found, what was kept and left out of the subject index, and a log');
+    add('_data/topic-index.csv', subjects ? plural(subjects, 'subject') + ' in ' + state.subjects.length + (state.subjects.length === 1 ? ' category' : ' categories') : 'Not included: no topic index (step 5)', !subjects);
+    add('_processing/', 'A record of how the files were made: interview summaries, the topics found, what was kept and left out of the topic index, and a log');
     add('metadata-starter.csv', 'One row per interview to copy into your metadata, drafted by the AI where it could; in the .zip only');
   }
 
@@ -2146,7 +2146,7 @@
     $('subject-regroup').addEventListener('click', function () { findSubjects(false); });
     $('subject-file').addEventListener('change', function (event) { if (event.target.files[0]) loadSubjects(event.target.files[0]); event.target.value = ''; });
     $('subject-reread').addEventListener('click', function () {
-      if (!window.confirm('Read every interview again for the subject index? Use this after changing the portrait or the number of things per interview.')) return;
+      if (!window.confirm('Read every interview again for the topic index? Use this after changing the portrait or the number of things per interview.')) return;
       readyFiles().forEach(function (file) { delete file.nominated; });
       findSubjects(true);
     });

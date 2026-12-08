@@ -2,7 +2,7 @@
 """
 Report how many paragraphs ("cells") in OHD transcript CSVs are long.
 
-Search, topics and the subject index work one row at a time, so very long rows are hard to
+Search, topics and the topic index work one row at a time, so very long rows are hard to
 land on. Standard library only.
 
     python3 tools/audit-cell-length.py                      # _data/transcripts/*.csv, limit 230 words

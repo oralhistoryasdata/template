@@ -1,6 +1,6 @@
 <script>
 /*
- * Topic Visualization
+ * Themes
  *  - Loads one small index (which lines of which interview carry which topic)
  *    and draws a strip per person on a canvas: their interviews side by side,
  *    start to finish, every tagged line coloured by its topic(s). Selecting a
@@ -14,14 +14,14 @@
  *  - Select a person's name to narrow the passages to that person; their row
  *    moves to the top, spans the full width and grows taller.
  *  - URL: ?filter=<topic-slug>&id=<person or interview objectid>
- * Data comes from _plugins/topic_viz_index.rb. Layout: _layouts/visualization.html.
+ * Data comes from _plugins/themes_index.rb. Layout: _layouts/themes.html.
  * The Passages section is left out when transcript-contents is false in
  * _data/theme.yml; everything that touches it checks it is there first.
  */
 (function () {
   'use strict';
 
-  var root = document.getElementById('topic-viz');
+  var root = document.getElementById('themes');
   if (!root) return;
 
   var SITE = root.getAttribute('data-root') || '';
@@ -34,11 +34,11 @@
 
   var $ = function (id) { return document.getElementById(id); };
   var els = {
-    status: $('tv-status'), topics: $('tv-topic-list'), reset: $('tv-reset'),
-    summary: $('tv-summary'), sort: $('tv-sort'), hideEmpty: $('tv-hide-empty'),
-    rows: $('tv-rows'), passages: $('tv-passage-list'), passagesSummary: $('tv-passages-summary'),
-    clearPerson: $('tv-clear-person'), expand: $('tv-expand'), printAll: $('tv-print-all'),
-    tooltip: $('tv-tooltip'), contents: $('transcript-contents')
+    status: $('th-status'), topics: $('th-topic-list'), reset: $('th-reset'),
+    summary: $('th-summary'), sort: $('th-sort'), hideEmpty: $('th-hide-empty'),
+    rows: $('th-rows'), passages: $('th-passage-list'), passagesSummary: $('th-passages-summary'),
+    clearPerson: $('th-clear-person'), expand: $('th-expand'), printAll: $('th-print-all'),
+    tooltip: $('th-tooltip'), contents: $('transcript-contents')
   };
 
   var data = null;           // parsed index
@@ -79,7 +79,7 @@
       return { index: i, slug: t[0], label: t[1], description: t[2], count: t[3], interviews: t[4], color: t[5] || '#808080' };
     });
     // rows: 'title' when each row is one interview named by a non-person field
-    // (topic-viz-label: title, for example, in _data/theme.yml)
+    // (themes-label: title, for example, in _data/theme.yml)
     return { base: SITE + index.base, tags: tags, people: people, interviews: interviews, byTitle: index.rows === 'title' };
   }
 
@@ -120,18 +120,18 @@
     var max = data.tags.length ? data.tags[0].count : 1;
     els.topics.textContent = '';
     data.tags.forEach(function (tag) {
-      var button = el('button', 'tv-topic');
+      var button = el('button', 'th-topic');
       button.type = 'button';
       button.setAttribute('aria-pressed', 'false');
       button.dataset.slug = tag.slug;
       if (tag.description) button.title = tag.description;
-      button.style.setProperty('--tv-topic-color', tag.color);
-      button.appendChild(el('span', 'tv-topic-swatch'));
-      button.appendChild(el('span', 'tv-topic-label', tag.label));
-      var count = el('span', 'tv-topic-count', fmt(tag.count));
+      button.style.setProperty('--th-topic-color', tag.color);
+      button.appendChild(el('span', 'th-topic-swatch'));
+      button.appendChild(el('span', 'th-topic-label', tag.label));
+      var count = el('span', 'th-topic-count', fmt(tag.count));
       count.setAttribute('aria-label', plural(tag.count, 'passage'));
       button.appendChild(count);
-      var bar = el('span', 'tv-topic-bar');
+      var bar = el('span', 'th-topic-bar');
       bar.style.width = Math.max(1, (tag.count / max) * 100) + '%';
       button.appendChild(bar);
       button.addEventListener('click', function () {
@@ -147,12 +147,12 @@
   function buildRows() {
     els.rows.textContent = '';
     data.people.forEach(function (person) {
-      var row = el('div', 'tv-row');
-      var name = el('button', 'tv-name');
+      var row = el('div', 'th-row');
+      var name = el('button', 'th-name');
       name.type = 'button';
-      name.appendChild(el('span', 'tv-name-text', person.name));
+      name.appendChild(el('span', 'th-name-text', person.name));
       name.title = person.name;  // the full label when the row cuts it short
-      person.countEl = el('span', 'tv-name-count');
+      person.countEl = el('span', 'th-name-count');
       name.appendChild(person.countEl);
       name.addEventListener('click', function () {
         var selecting = state.only !== person.id;
@@ -161,7 +161,7 @@
         if (selecting) person.row.scrollIntoView({ behavior: 'smooth', block: 'center' });
       });
       // only shown on the selected (expanded) row; the name toggles it too
-      var close = el('button', 'tv-unselect btn btn-sm btn-outline-secondary');
+      var close = el('button', 'th-unselect btn btn-sm btn-outline-secondary');
       close.type = 'button';
       close.textContent = 'Minimize';
       close.setAttribute('aria-label', 'Minimize ' + person.name + ' and show ' + everyone());
@@ -169,7 +169,7 @@
         setOnly(null);
         person.nameButton.focus({ preventScroll: true });
       });
-      var canvas = el('canvas', 'tv-strip');
+      var canvas = el('canvas', 'th-strip');
       canvas.setAttribute('aria-hidden', 'true');
       canvas.addEventListener('pointermove', function (event) { hover(person, event); });
       // touch fires pointerleave after every tap; keep a pinned passage up
@@ -178,7 +178,7 @@
       row.appendChild(name);
       row.appendChild(close);
       // rows labelled by title: who is speaking, shown under the title when the row is expanded
-      if (data.byTitle && person.interviewee && person.interviewee !== person.name) row.appendChild(el('span', 'tv-row-who', 'With ' + person.interviewee));
+      if (data.byTitle && person.interviewee && person.interviewee !== person.name) row.appendChild(el('span', 'th-row-who', 'With ' + person.interviewee));
       row.appendChild(canvas);
       person.row = row;
       person.nameButton = name;
@@ -218,7 +218,7 @@
 
   function readColors() {
     var style = getComputedStyle(root);
-    colors.strip = style.getPropertyValue('--tv-strip').trim() || '#e6e9ed';
+    colors.strip = style.getPropertyValue('--th-strip').trim() || '#e6e9ed';
   }
 
   function drawAll() {
@@ -331,20 +331,20 @@
     tip.classList.toggle('is-pinned', !!pin);
     tip.appendChild(el('strong', null, target.interview.title));
     // rows labelled by title: say who is speaking
-    if (data.byTitle && target.interview.interviewee && target.interview.interviewee !== target.interview.person.name) tip.appendChild(el('span', 'tv-tip-who', 'With ' + target.interview.interviewee));
+    if (data.byTitle && target.interview.interviewee && target.interview.interviewee !== target.interview.person.name) tip.appendChild(el('span', 'th-tip-who', 'With ' + target.interview.interviewee));
     var passage = target.marked ? findPassage(target.interview, target.line) : null;
     var meta = passage && passage[1] ? passage[1] : 'Line ' + target.line;
     if (target.marked) {
       meta += ' · ' + (state.topic ? state.topic.label : (lineTags(target.interview).get(target.line) || [])
         .map(function (k) { return data.tags[k].label; }).join(', '));
     }
-    tip.appendChild(el('span', 'tv-tip-meta', meta));
+    tip.appendChild(el('span', 'th-tip-meta', meta));
     if (passage && passage[3]) {
       var words = passage[3].length > 180 ? passage[3].slice(0, 180).replace(/\s+\S*$/, '') + '…' : passage[3];
       tip.appendChild(el('div', null, words));
     }
     if (pin) {
-      var open = el('a', 'tv-tip-open', 'Open this moment in the interview →');
+      var open = el('a', 'th-tip-open', 'Open this moment in the interview →');
       open.href = lineUrl(target.interview, target.line);
       tip.appendChild(open);
     }
@@ -393,9 +393,9 @@
     details.dataset.rendered = 'true';
     var interview = details.interview;
     var list = cache[state.topic.slug].interviews[interview.id] || [];
-    var body = el('div', 'tv-interview-body');
+    var body = el('div', 'th-interview-body');
 
-    var tools = el('div', 'tv-interview-tools d-print-none');
+    var tools = el('div', 'th-interview-tools d-print-none');
     var open = el('a', null, 'Open interview');
     open.href = data.base + interview.id + '.html';
     tools.appendChild(open);
@@ -406,8 +406,8 @@
     body.appendChild(tools);
 
     list.forEach(function (passage) {
-      var item = el('div', 'tv-passage');
-      var link = el('a', 'tv-passage-line', passage[1] || 'Line ' + passage[0]);
+      var item = el('div', 'th-passage');
+      var link = el('a', 'th-passage-line', passage[1] || 'Line ' + passage[0]);
       link.href = lineUrl(interview, passage[0]);
       link.setAttribute('aria-label', (passage[1] || 'Line ' + passage[0]) + ', open this moment in ' + interview.title);
       item.appendChild(link);
@@ -434,7 +434,7 @@
 
     if (!state.topic) {
       els.passagesSummary.textContent = '';
-      var hint = el('p', 'text-muted d-print-none', 'Select a topic above to list its passages.');
+      var hint = el('p', 'text-muted d-print-none', 'Select a theme above to list its passages.');
       list.appendChild(hint);
       return;
     }
@@ -459,17 +459,17 @@
     els.passagesSummary.textContent = state.topic.label + ': ' + plural(total, 'passage') + ' in ' +
       (person && data.byTitle ? person.name : plural(shown.length, 'interview') + (person ? ' with ' + person.name : '')) + '.';
     if (!shown.length) {
-      list.appendChild(el('p', 'text-muted', 'No passages on this topic here.'));
+      list.appendChild(el('p', 'text-muted', 'No passages on this theme here.'));
       return;
     }
 
     var fragment = document.createDocumentFragment();
     shown.forEach(function (interview, i) {
-      var details = el('details', 'tv-interview');
+      var details = el('details', 'th-interview');
       details.interview = interview;
       var summary = el('summary');
-      summary.appendChild(el('span', 'tv-interview-title', interview.title));
-      summary.appendChild(el('span', 'tv-interview-count', plural(file.interviews[interview.id].length, 'passage')));
+      summary.appendChild(el('span', 'th-interview-title', interview.title));
+      summary.appendChild(el('span', 'th-interview-count', plural(file.interviews[interview.id].length, 'passage')));
       details.appendChild(summary);
       details.addEventListener('toggle', function () { if (details.open) renderBody(details); });
       if (i < OPEN_BY_DEFAULT) { renderBody(details); details.open = true; }
@@ -485,18 +485,18 @@
 
   function openAll() {
     if (!els.passages) return;
-    els.passages.querySelectorAll('details.tv-interview').forEach(function (details) {
+    els.passages.querySelectorAll('details.th-interview').forEach(function (details) {
       renderBody(details);
       details.open = true;
     });
   }
 
   function printOne(details) {
-    root.classList.add('tv-print-one');
-    details.classList.add('tv-print-target');
+    root.classList.add('th-print-one');
+    details.classList.add('th-print-target');
     var done = function () {
-      root.classList.remove('tv-print-one');
-      details.classList.remove('tv-print-target');
+      root.classList.remove('th-print-one');
+      details.classList.remove('th-print-target');
       window.removeEventListener('afterprint', done);
     };
     window.addEventListener('afterprint', done);
@@ -519,7 +519,7 @@
         plural(state.topic.interviews, 'interview') + '.';
     } else {
       els.summary.textContent = plural(data.interviews.length, 'interview') + (data.byTitle ? '' : ' with ' +
-        plural(data.people.length, 'person').replace('persons', 'people')) + '. Each line is colored by its topics.';
+        plural(data.people.length, 'person').replace('persons', 'people')) + '. Each line is colored by its themes.';
     }
     els.reset.hidden = !state.topic && !state.only;
   }
@@ -539,7 +539,7 @@
     updateUrl();
     renderPassages();
     if (!tag) {
-      if (!quiet) announce('Topic cleared. Showing every topic.');
+      if (!quiet) announce('Theme cleared. Showing every theme.');
       return;
     }
     if (cache[tag.slug]) {
@@ -562,7 +562,7 @@
         if (id !== requestId || state.topic !== tag) return;
         if (!els.passages) return;
         els.passages.textContent = '';
-        els.passages.appendChild(el('p', 'alert alert-danger', 'The passages for this topic could not be loaded. Please try again.'));
+        els.passages.appendChild(el('p', 'alert alert-danger', 'The passages for this theme could not be loaded. Please try again.'));
       });
   }
 
@@ -579,14 +579,14 @@
   function reset() {
     state.only = null;
     selectTopic(null, true);
-    announce('Reset. Showing every topic.');
+    announce('Reset. Showing every theme.');
   }
 
   // ---- start --------------------------------------------------------------
 
   function start(index) {
     data = prepare(index);
-    root.classList.toggle('tv-by-title', data.byTitle);
+    root.classList.toggle('th-by-title', data.byTitle);
     readColors();
     buildTopics();
     buildRows();
@@ -605,7 +605,7 @@
     }, { passive: true });
     // tapping anywhere but the strips or the passage itself dismisses it
     document.addEventListener('pointerdown', function (event) {
-      if (pinned && !els.tooltip.contains(event.target) && !event.target.classList.contains('tv-strip')) hideTooltip();
+      if (pinned && !els.tooltip.contains(event.target) && !event.target.classList.contains('th-strip')) hideTooltip();
     });
 
     var frame = 0;
@@ -634,9 +634,9 @@
     })
     .then(start)
     .catch(function (error) {
-      console.error('Topic visualization:', error);
+      console.error('Themes:', error);
       els.topics.textContent = '';
-      els.topics.appendChild(el('p', 'alert alert-danger', 'The topic data could not be loaded. Please refresh the page.'));
+      els.topics.appendChild(el('p', 'alert alert-danger', 'The theme data could not be loaded. Please refresh the page.'));
     });
 })();
 </script>

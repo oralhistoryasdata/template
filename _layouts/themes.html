@@ -1,0 +1,99 @@
+---
+# Themes
+# One bar (or strip) per interviewee showing where each topic comes up in their
+# interviews, with the matching passages listed (and printable) below.
+# Data is generated at build time by _plugins/themes_index.rb, so the page
+# itself stays small however large the collection is.
+# Display size is set by "themes-size" in _data/theme.yml (large | compact | auto).
+layout: default
+custom-foot: transcript/js/themes-js.html
+---
+{%- assign th-size = site.data.theme.themes-size | default: 'auto' | downcase | strip -%}
+{%- assign th-count = site.data.themes.interviews | default: site.data.transcripts.size -%}
+{%- if th-size != 'large' and th-size != 'compact' -%}
+  {%- assign th-threshold = site.data.theme.themes-compact-threshold | default: 30 -%}
+  {%- if th-count > th-threshold -%}{%- assign th-size = 'compact' -%}{%- else -%}{%- assign th-size = 'large' -%}{%- endif -%}
+{%- endif -%}
+{%- comment -%} Compact rows grow taller the fewer interviews there are (see _sass/_themes.scss) {%- endcomment -%}
+{%- if th-count <= 10 -%}{%- assign th-density = 'roomy' -%}
+{%- elsif th-count <= 30 -%}{%- assign th-density = 'cozy' -%}
+{%- elsif th-count <= 100 -%}{%- assign th-density = 'snug' -%}
+{%- else -%}{%- assign th-density = 'tight' -%}{%- endif -%}
+
+<div class="container p-4 p-md-5 themes th-size-{{ th-size }} th-density-{{ th-density }}" id="themes"
+  data-root="{{ '' | relative_url }}"
+  data-source="{{ site.data.themes.output | default: 'assets/data/themes' | prepend: '/' | relative_url }}">
+
+  <div class="d-print-none">
+    {% unless site.data.theme.as-data == false %}
+      {% include transcript/filters-data-download-modal.html %}
+    {% endunless %}
+    {{ content }}
+  </div>
+
+  <noscript>
+    <p class="alert alert-warning">This page needs JavaScript. The <a href="{{ '/topic-index.html' | relative_url }}">Topic Index</a> lists the people, places and things in the interviews without it.</p>
+  </noscript>
+
+  <div class="visually-hidden" aria-live="polite" id="th-status"></div>
+
+  <section class="th-topics d-print-none" aria-labelledby="th-topics-heading">
+    <div class="d-flex flex-wrap align-items-baseline justify-content-between">
+      <h3 id="th-topics-heading" class="h5">Themes</h3>
+      <div class="th-topic-actions">
+        <button type="button" class="btn btn-sm btn-outline-secondary" id="th-reset" hidden>Reset</button>
+        {% unless site.data.theme.transcript-contents == false %}
+        <a class="btn btn-sm btn-primary" href="#transcript-contents" id="th-jump">Jump to passages <span aria-hidden="true">↓</span></a>
+        {% endunless %}
+      </div>
+    </div>
+    <div id="th-topic-list" class="th-topic-list" role="group" aria-labelledby="th-topics-heading">
+      <p class="text-muted">Loading themes…</p>
+    </div>
+  </section>
+
+  <section class="th-chart d-print-none" aria-labelledby="th-chart-heading">
+    <div class="th-chart-head">
+      <h3 id="th-chart-heading" class="h5 mb-0">Interviews</h3>
+      <p id="th-summary" class="th-summary mb-0"></p>
+      <div class="th-controls">
+        <label class="form-label mb-0" for="th-sort">Sort</label>
+        <select id="th-sort" class="form-select form-select-sm">
+          <option value="name">Name A–Z</option>
+          <option value="count">Most passages</option>
+        </select>
+        <div class="form-check mb-0">
+          <input class="form-check-input" type="checkbox" id="th-hide-empty">
+          <label class="form-check-label" for="th-hide-empty">Hide interviews with no passages</label>
+        </div>
+      </div>
+    </div>
+    <p class="visually-hidden">Each bar is {% if site.data.themes.rows == 'title' %}one interview{% else %}one person's interviews{% endif %}, start to finish, with every tagged line colored by its themes. Selecting a theme leaves only that theme's lines colored.{% unless site.data.theme.transcript-contents == false %} The same passages are listed under Passages below.{% endunless %}</p>
+    <div id="th-rows" class="th-rows"></div>
+  </section>
+
+  {% unless site.data.theme.transcript-contents == false %}
+  <section id="transcript-contents" class="th-passages" aria-labelledby="th-passages-heading" tabindex="-1">
+    <div class="th-passages-head">
+      <h3 id="th-passages-heading" class="h4 mb-0">Passages</h3>
+      <div class="th-passage-actions d-print-none">
+        <button type="button" class="btn btn-sm btn-outline-secondary" id="th-clear-person" hidden></button>
+        <button type="button" class="btn btn-sm btn-outline-secondary" id="th-expand" hidden>Expand all</button>
+        <button type="button" class="btn btn-sm btn-primary" id="th-print-all" hidden>Print</button>
+      </div>
+    </div>
+    <p id="th-passages-summary" class="th-summary"></p>
+    <div id="th-passage-list">
+      <p class="text-muted d-print-none">Select a theme above to list its passages.</p>
+    </div>
+  </section>
+  {% endunless %}
+
+  <div id="th-tooltip" class="th-tooltip d-print-none" role="presentation" hidden></div>
+</div>
+
+<div class="container mb-5 d-print-none">
+  <hr class="mb-4">
+  <h3>Data Access</h3>
+  {% include transcript/download-json-button.html %}
+</div>

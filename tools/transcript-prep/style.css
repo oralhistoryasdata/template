@@ -155,7 +155,7 @@ details .grid { margin-top: 0.6rem; align-items: end; }
 
 .foot { color: var(--muted); font-size: 0.88rem; padding-bottom: 2rem; }
 
-/* the subject index */
+/* the topic index */
 label.inline { display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap; }
 label.inline select { width: auto; margin: 0; }
 .subject-tools { display: flex; gap: 0.75rem; align-items: center; flex-wrap: wrap; margin-bottom: 0.75rem; }
@@ -254,7 +254,7 @@ label.inline select { width: auto; margin: 0; }
   .steps button.working b::after { border-color: var(--accent); }
 }
 
-/* step 5: the portrait, and what was left out of the subject index */
+/* step 5: the portrait, and what was left out of the topic index */
 #portrait { width: 100%; font: inherit; line-height: 1.5; padding: .6rem .7rem; }
 .panel h3 { margin-top: 0; }
 details.panel > summary { cursor: pointer; font-weight: 600; }

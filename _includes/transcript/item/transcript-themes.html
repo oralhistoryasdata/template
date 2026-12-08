@@ -1,0 +1,49 @@
+{%- comment -%}
+  Topic bar for an interview page: every line of the transcript, start to finish,
+  colored by its topics, drawn on one canvas by _includes/transcript/js/topic-strip-js.html
+  from the transcript lines already on the page. Selecting a topic leaves only its
+  lines colored; search matches are marked in red. Colors: transcript/topic-colors.html.
+  Styles: _sass/_themes.scss.
+{%- endcomment -%}
+{%- assign th-page = site.pages | where: 'layout', 'themes' | first -%}
+{%- assign th-person = page.personid | default: page.objectid -%}
+{%- include transcript/topic-colors.html -%}
+<div class="my-2 px-3 mt-2 th-transcript" id="theme-bar">
+  <div class="d-flex flex-wrap align-items-baseline justify-content-between gap-2">
+    <h3 class="mt-2 mb-0 meta">Themes:</h3>
+    <div class="th-transcript-actions meta d-print-none">
+      <button type="button" class="btn btn-sm btn-outline-secondary" id="th-transcript-reset" hidden>Reset</button>
+      {%- if th-page %}
+      <a class="th-across" id="th-across" data-href="{{ th-page.url | relative_url }}?id={{ th-person | url_encode }}" href="{{ th-page.url | relative_url }}?id={{ th-person | url_encode }}">See these themes across all interviews <span aria-hidden="true">→</span></a>
+      {%- endif %}
+    </div>
+  </div>
+
+  <p class="visually-hidden">The colored theme bar is hidden for screen reader users. Use the theme buttons below it, the "Filter by Theme" menu or the search box to find specific content in the transcript.</p>
+
+  <canvas id="themeStrip" class="th-transcript-strip" aria-hidden="true"></canvas>
+
+  <div class="th-topic-list th-transcript-topics meta d-print-none" id="th-transcript-topics" role="group" aria-label="Filter the transcript by theme">
+    {%- for n in site.data.filters -%}
+    {%- assign slug = n.tag | slugify -%}
+    {%- if uniqueSubjects contains slug -%}
+    {%- assign position = forloop.index0 | modulo: 20 -%}
+    {%- assign color = topic-palette[position] %}
+    <button type="button" class="th-topic" data-slug="{{ slug }}" data-label="{{ n.tag | escape }}" data-color="{{ color }}" style="--th-topic-color: {{ color }}" aria-pressed="false"{% if n.description %} title="{{ n.description | escape }}"{% endif %}>
+      <span class="th-topic-swatch"></span>
+      <span class="th-topic-label">{{ n.tag }}</span>
+      <span class="th-topic-count"></span>
+    </button>
+    {%- endif -%}
+    {%- endfor %}
+  </div>
+</div>
+<div id="th-tooltip" class="th-tooltip d-print-none" role="presentation" hidden></div>
+{% if site.data.filters and site.data.theme.search-and-filters == false %}
+<div class="row mt-3">
+  <div class='col-12'>
+    <button class="reset btn btn-sm btn-outline-primary float-end w-25" onclick="resetVals();">Reset Filters</button>
+  </div>
+</div>
+{% endif %}
+{% include transcript/js/topic-strip-js.html %}

@@ -1,5 +1,5 @@
 {%- comment -%}
-  Home page actions. Visualization and Transcripts are buttons; every other page in
+  Home page actions. Themes and Transcripts are buttons; every other page in
   _data/config-nav.csv is a plain link beneath them, shown only when the collection's
   metadata has what that page needs (a page with nothing to show is left out).
 {%- endcomment -%}
@@ -11,17 +11,17 @@
   {%- if i.date and i.date != '' -%}{%- assign has_date = has_date | plus: 1 -%}{%- endif -%}
   {%- if i.latitude and i.latitude != '' and i.longitude and i.longitude != '' -%}{%- assign has_latlong = has_latlong | plus: 1 -%}{%- endif -%}
 {%- endfor -%}
-{%- assign has_index = site.data.subject-map | size -%}
+{%- assign has_index = site.data.topic-index | size -%}
 <p class="home-actions mb-0">
-  {%- for n in site.data.config-nav -%}{%- if n.stub contains 'visualization.html' or n.stub contains 'browse.html' %}
+  {%- for n in site.data.config-nav -%}{%- if n.stub contains 'themes.html' or n.stub contains 'browse.html' %}
   <a class="btn btn-lg btn-light fw-bold" href="{{ n.stub | relative_url }}">{{ n.display_name }}</a>
   {%- endif -%}{%- endfor %}
 </p>
 <ul class="home-links list-unstyled d-flex flex-wrap mt-4 mb-0">
   {%- for n in site.data.config-nav -%}
-  {%- if n.stub == nil or n.stub contains 'visualization.html' or n.stub contains 'browse.html' -%}{%- continue -%}{%- endif -%}
+  {%- if n.stub == nil or n.stub contains 'themes.html' or n.stub contains 'browse.html' -%}{%- continue -%}{%- endif -%}
   {%- assign show = true -%}
-  {%- if n.stub contains 'subject-index.html' and has_index == 0 -%}{%- assign show = false -%}{%- endif -%}
+  {%- if n.stub contains 'topic-index.html' and has_index == 0 -%}{%- assign show = false -%}{%- endif -%}
   {%- if n.stub contains 'subjects.html' and has_subject == 0 -%}{%- assign show = false -%}{%- endif -%}
   {%- if n.stub contains 'locations.html' and has_location == 0 -%}{%- assign show = false -%}{%- endif -%}
   {%- if n.stub contains 'map.html' and has_latlong == 0 -%}{%- assign show = false -%}{%- endif -%}

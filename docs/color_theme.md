@@ -26,4 +26,4 @@ Oral History as Data sites come with two fonts, set in `_data/theme.yml` under "
 
 - To use another font, change the name (a font that is not on the reader's computer also needs `font-cdn` or a `@font-face` rule in `_sass/_custom.scss`).
 - Setting `base-layout: CB` turns the two OHD fonts off, as does choosing a `bootswatch` theme.
-- The color of the empty (untagged) lines in the home page visualization is `--viz-overview-empty` in `_sass/_ohd.scss`.
+- The color of the empty (untagged) lines in the home page Themes overview is `--themes-overview-empty` in `_sass/_ohd.scss`.

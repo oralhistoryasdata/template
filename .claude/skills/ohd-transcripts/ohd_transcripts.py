@@ -10,7 +10,7 @@
     ohd_transcripts.py validate                     check every transcript against filters.csv
 
 Run from the root of an Oral History as Data site. Words are never edited by `apply`:
-it changes only the tags column. A "terms" column (subject index), if present, is kept.
+it changes only the tags column. A "terms" column (topic index), if present, is kept.
 """
 
 import argparse
@@ -138,7 +138,7 @@ def read_rows(objectid):
 def write_rows(objectid, rows):
     os.makedirs(TRANSCRIPTS, exist_ok=True)
     with open(transcript_path(objectid), "w", newline="", encoding="utf-8") as handle:
-        # "terms" (the subject index) is optional and kept when a transcript has it
+        # "terms" (the topic index) is optional and kept when a transcript has it
         header = HEADER + (["terms"] if any(row.get("terms") for row in rows) else [])
         writer = csv.DictWriter(handle, fieldnames=header, extrasaction="ignore", lineterminator="\n")
         writer.writeheader()

@@ -1,25 +1,24 @@
 {%- comment -%}
-  Home page overview of the color-coded visualization: one band per interview,
+  Home page overview of the color-coded themes: one band per interview,
   every tagged line in its topic's color(s). Drawn on a canvas from the same
-  index.json the visualization page uses (_plugins/topic_viz_index.rb), so it
+  index.json the Themes page uses (_plugins/themes_index.rb), so it
   costs nothing at build time however many transcript lines there are.
-  Usage: include transcript/index/viz-overview.html height="450px"
+  Usage: include transcript/index/themes-overview.html height="450px"
 {%- endcomment -%}
-{%- assign viz-height = include.height | default: '400px' -%}
-{%- assign viz-page = site.pages | where: 'layout', 'visualization' | first -%}
-{%- unless viz-page -%}{%- assign viz-page = site.pages | where: 'layout', 'topic-visualization' | first -%}{%- endunless -%}
-{%- assign viz-url = viz-page.url | default: '/visualization.html' -%}
-{%- assign viz-source = site.data.topic_viz.output | default: 'assets/data/topic-viz' | prepend: '/' | relative_url -%}
-<a href="{{ viz-url | relative_url }}" class="d-block viz-overview" aria-label="Color-coded visualization of the topics in each interview. Open the visualization page.">
-  <canvas id="viz-overview-canvas" data-source="{{ viz-source }}" style="display:block; width:100%; height:{{ viz-height }};" aria-hidden="true"></canvas>
+{%- assign ov-height = include.height | default: '400px' -%}
+{%- assign ov-page = site.pages | where: 'layout', 'themes' | first -%}
+{%- assign ov-url = ov-page.url | default: '/themes.html' -%}
+{%- assign ov-source = site.data.themes.output | default: 'assets/data/themes' | prepend: '/' | relative_url -%}
+<a href="{{ ov-url | relative_url }}" class="d-block themes-overview" aria-label="Color-coded themes in each interview. Open the Themes page.">
+  <canvas id="themes-overview-canvas" data-source="{{ ov-source }}" style="display:block; width:100%; height:{{ ov-height }};" aria-hidden="true"></canvas>
 </a>
 <script>
 (function () {
   'use strict';
-  var canvas = document.getElementById('viz-overview-canvas');
+  var canvas = document.getElementById('themes-overview-canvas');
   if (!canvas || !window.fetch) return;
-  // lines with no topic: --viz-overview-empty (set by the OHD look), otherwise black
-  var BACKGROUND = getComputedStyle(canvas).getPropertyValue('--viz-overview-empty').trim() || '#000';
+  // lines with no topic: --themes-overview-empty (set by the OHD look), otherwise black
+  var BACKGROUND = getComputedStyle(canvas).getPropertyValue('--themes-overview-empty').trim() || '#000';
   var GAP = 1;              // px between interviews
   var index = null;
 
@@ -68,7 +67,7 @@
       return response.json();
     })
     .then(function (data) { index = data; draw(); })
-    .catch(function (error) { console.error('Visualization overview:', error); });
+    .catch(function (error) { console.error('Themes overview:', error); });
 
   var frame = 0;
   var redraw = function () { cancelAnimationFrame(frame); frame = requestAnimationFrame(draw); };

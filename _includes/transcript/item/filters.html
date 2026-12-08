@@ -14,18 +14,18 @@
     stepper takes a second row. Behaviour: _includes/transcript/js/transcript-js.html.
     Styles: #filters-search in _sass/_ohd.scss. {%- endcomment -%}
 {%- if site.data.filters and uniqueSubjects.size > 0 -%}{%- assign has-topics = true -%}{%- else -%}{%- assign has-topics = false -%}{%- endif %}
-{%- comment -%} "In this interview": offered when the collection's subject index has something from this
-    interview (see _includes/transcript/item/subject-drawer.html) {%- endcomment -%}
+{%- comment -%} "In this interview": offered when the collection's topic index has something from this
+    interview (see _includes/transcript/item/topic-drawer.html) {%- endcomment -%}
 {%- assign has-subjects = false -%}
-{%- unless site.data.theme.subject-drawer == false -%}{%- if site.data.subject_map_interviews[page.objectid] -%}{%- assign has-subjects = true -%}{%- endif -%}{%- endunless %}
+{%- unless site.data.theme.topic-drawer == false -%}{%- if site.data.topic_index_interviews[page.objectid] -%}{%- assign has-subjects = true -%}{%- endif -%}{%- endunless %}
 <div id="filters-sentinel" aria-hidden="true" style="height: 1px; margin-bottom: -1px;"></div>
 <div class="row my-3 {% unless site.data.theme.search-and-filters-sticky == false %}sticky-top {% endunless %}bg-white border-bottom border-left border-right d-print-none py-2 py-md-3 w-md-75 align-items-center"
     id="filters-search">
     <div class="col-6 col-lg-3 {% unless has-topics %}d-none{% endunless %}">
-        <label for="filters" class="visually-hidden">Filter transcript by topic</label>
-        <select id="filters" title="Filter by Topic" class="filters py-1 form-select border border-primary">
+        <label for="filters" class="visually-hidden">Filter transcript by theme</label>
+        <select id="filters" title="Filter by Theme" class="filters py-1 form-select border border-primary">
             <option value="all" class="reset" selected>
-                Filter by Topic
+                Filter by Theme
             </option>
             {% assign filters = site.data.filters %} {% for filter in filters %}
             {% assign tag = filter.tag | slugify %} {%if uniqueSubjects contains
@@ -51,8 +51,8 @@
     </div>
     {%- if has-subjects %}
     <div class="col-12 col-lg-auto mt-2 mt-lg-0">
-        <button type="button" class="btn btn-outline-primary py-1 w-100 text-nowrap" id="subject-drawer-open"
-            data-bs-toggle="offcanvas" data-bs-target="#subject-drawer" aria-controls="subject-drawer"
+        <button type="button" class="btn btn-outline-primary py-1 w-100 text-nowrap" id="topic-drawer-open"
+            data-bs-toggle="offcanvas" data-bs-target="#topic-drawer" aria-controls="topic-drawer"
             title="People, places and things mentioned in this interview">
             In this interview
         </button>
@@ -66,7 +66,7 @@
             </div>
             <span id="numberof" class="small flex-grow-1 text-truncate"></span>
             <button class="reset btn btn-sm btn-primary flex-shrink-0" type="button" id="find-reset"
-                aria-label="Reset: clear the topic filter and search">
+                aria-label="Reset: clear the theme filter and search">
                 Reset
             </button>
         </div>
@@ -79,5 +79,5 @@
     </button>
 </div>
 {% endif %}
-{% if has-subjects %}{% include transcript/item/subject-drawer.html %}{% endif %}
+{% if has-subjects %}{% include transcript/item/topic-drawer.html %}{% endif %}
 {% endif %}

@@ -1,7 +1,7 @@
 ---
-title: Site Search
-layout: search
+title: Search Interviews
+layout: passage-search
 permalink: /search/
 ---
 
-## Search Collection Metadata
+## Search Interviews

@@ -3,7 +3,7 @@
   _data/filters.csv takes the color at its position in that file, repeating after 20:
     {% include transcript/topic-colors.html %}
     {% assign color = topic-palette[forloop.index0 | modulo: 20] %}   (looping over site.data.filters)
-  The topic visualization colors its topics the same way in _plugins/topic_viz_index.rb
+  The Themes page colors its themes the same way in _plugins/themes_index.rb
   (PALETTE). Keep the two lists identical, in the same order.
   Based on https://sashat.me/2017/01/11/list-of-20-simple-distinct-colors/, with the
   light colors (yellow, cyan, lime, pink, lavender, beige, mint, apricot) and orange

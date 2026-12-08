@@ -1,48 +1,48 @@
-/* Topic Visualization: topic picker, per-person strips and passage list, plus the
+/* Themes: topic picker, per-person strips and passage list, plus the
    topic bar on each interview page (see the end of this file).
-   Used by _layouts/visualization.html and _includes/transcript/item/transcript-viz.html;
+   Used by _layouts/themes.html and _includes/transcript/item/transcript-themes.html;
    pulled into cb.css by assets/css/cb.scss.
    The strip colours are read from these variables by the script. */
 
-.topic-viz,
-.tv-transcript {
-    --tv-strip: #e6e9ed;           /* lines with no topic to show; topic colours come from the index */
-    --tv-muted: var(--bs-secondary-color, #6c757d);
-    --tv-border: var(--bs-border-color, #dee2e6);
-    --tv-focus: var(--bs-primary, #0d6efd);
+.themes,
+.th-transcript {
+    --th-strip: #e6e9ed;           /* lines with no topic to show; topic colours come from the index */
+    --th-muted: var(--bs-secondary-color, #6c757d);
+    --th-border: var(--bs-border-color, #dee2e6);
+    --th-focus: var(--bs-primary, #0d6efd);
 }
 
-.tv-summary {
-    color: var(--tv-muted);
+.th-summary {
+    color: var(--th-muted);
     font-size: 0.9rem;
 }
 
 /* ---------- topic picker ---------- */
 
-.tv-topics {
+.th-topics {
     margin: 1.5rem 0;
 }
 
-.tv-topic-actions {
+.th-topic-actions {
     display: flex;
     flex-wrap: wrap;
     gap: 0.5rem;
     margin-bottom: 0.5rem;
 }
 
-.tv-topic-list {
+.th-topic-list {
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(12.5rem, 1fr));
     gap: 0.35rem 0.6rem;
 }
 
-.tv-topic {
+.th-topic {
     position: relative;
     display: flex;
     align-items: baseline;
     gap: 0.4rem;
     padding: 0.3rem 0.5rem 0.45rem;
-    border: 1px solid var(--tv-border);
+    border: 1px solid var(--th-border);
     border-radius: 0.25rem;
     background: var(--bs-body-bg, #fff);
     color: inherit;
@@ -51,66 +51,66 @@
     overflow: hidden;
 }
 
-.tv-topic:hover {
-    border-color: var(--tv-muted);
+.th-topic:hover {
+    border-color: var(--th-muted);
 }
 
-.tv-topic:focus-visible,
-.tv-name:focus-visible {
-    outline: 2px solid var(--tv-focus);
+.th-topic:focus-visible,
+.th-name:focus-visible {
+    outline: 2px solid var(--th-focus);
     outline-offset: 1px;
 }
 
-.tv-topic-swatch {
+.th-topic-swatch {
     flex: 0 0 auto;
     align-self: center;
     width: 0.8rem;
     height: 0.8rem;
     border: 1px solid rgba(0, 0, 0, 0.25);
     border-radius: 50%;
-    background: var(--tv-topic-color);
+    background: var(--th-topic-color);
 }
 
-.tv-topic-label {
+.th-topic-label {
     flex: 1 1 auto;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
 }
 
-.tv-topic-count {
-    color: var(--tv-muted);
+.th-topic-count {
+    color: var(--th-muted);
     font-size: 0.75rem;
     font-variant-numeric: tabular-nums;
 }
 
 /* bar along the bottom edge: this topic's share of the largest topic */
-.tv-topic-bar {
+.th-topic-bar {
     position: absolute;
     left: 0;
     bottom: 0;
     height: 3px;
-    background: var(--tv-topic-color);
+    background: var(--th-topic-color);
 }
 
-.tv-topic[aria-pressed="true"] {
+.th-topic[aria-pressed="true"] {
     border-color: #000;
     box-shadow: inset 0 0 0 1px #000;
     font-weight: 600;
 }
 
 /* with a topic selected the others fade to the strip colour, as their lines do */
-.tv-topic-list.has-selection .tv-topic:not([aria-pressed="true"]) .tv-topic-swatch {
-    background: var(--tv-strip);
+.th-topic-list.has-selection .th-topic:not([aria-pressed="true"]) .th-topic-swatch {
+    background: var(--th-strip);
 }
 
 /* ---------- strips ---------- */
 
-.tv-chart {
+.th-chart {
     margin: 2rem 0;
 }
 
-.tv-chart-head {
+.th-chart-head {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
@@ -118,7 +118,7 @@
     margin-bottom: 0.75rem;
 }
 
-.tv-controls {
+.th-controls {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
@@ -127,28 +127,28 @@
     font-size: 0.875rem;
 }
 
-.tv-controls .form-select {
+.th-controls .form-select {
     width: auto;
 }
 
-.tv-rows {
+.th-rows {
     column-width: 27rem;
     column-gap: 2rem;
 }
 
-.tv-row {
+.th-row {
     display: flex;
     align-items: center;
     gap: 0.4rem;
-    height: var(--tv-row-h);
+    height: var(--th-row-h);
     break-inside: avoid;
 }
 
-.tv-row[hidden] {
+.th-row[hidden] {
     display: none;
 }
 
-.tv-name {
+.th-name {
     flex: 0 0 10.5rem;
     display: flex;
     justify-content: space-between;
@@ -158,43 +158,43 @@
     border: 0;
     background: none;
     color: inherit;
-    font-size: var(--tv-name-size);
-    line-height: var(--tv-row-h);
+    font-size: var(--th-name-size);
+    line-height: var(--th-row-h);
     text-align: left;
 }
 
-.tv-name-text {
+.th-name-text {
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
 }
 
-.tv-name:hover .tv-name-text {
+.th-name:hover .th-name-text {
     text-decoration: underline;
 }
 
-.tv-name-count {
-    color: var(--tv-muted);
+.th-name-count {
+    color: var(--th-muted);
     font-variant-numeric: tabular-nums;
 }
 
-.tv-row.is-selected .tv-name {
+.th-row.is-selected .th-name {
     font-weight: 700;
 }
 
-.tv-row.is-dimmed {
+.th-row.is-dimmed {
     opacity: 0.35;
 }
 
-.tv-strip {
+.th-strip {
     flex: 1 1 auto;
     min-width: 0;
     width: 100%;
-    height: var(--tv-strip-h);
+    height: var(--th-strip-h);
     cursor: pointer;
 }
 
-.tv-tooltip {
+.th-tooltip {
     position: fixed;
     z-index: 1080;
     max-width: 22rem;
@@ -207,26 +207,26 @@
     pointer-events: none;
 }
 
-.tv-tooltip strong {
+.th-tooltip strong {
     display: block;
 }
 
-.tv-tooltip .tv-tip-meta {
+.th-tooltip .th-tip-meta {
     color: #ced4da;
 }
 
-.tv-tooltip .tv-tip-who {
+.th-tooltip .th-tip-who {
     display: block;
 }
 
 /* touch: a tapped mark stays up with a link to open it (see the scripts) */
-.tv-tooltip.is-pinned {
+.th-tooltip.is-pinned {
     max-width: min(22rem, calc(100vw - 16px));
     pointer-events: auto;
     box-shadow: 0 0.25rem 1rem rgba(0, 0, 0, 0.3);
 }
 
-.tv-tooltip .tv-tip-open {
+.th-tooltip .th-tip-open {
     display: block;
     width: 100%;
     margin-top: 0.4rem;
@@ -241,25 +241,25 @@
 }
 
 /* strips: let a tap register as a tap, without the double-tap zoom delay */
-.tv-strip,
-.tv-transcript-strip {
+.th-strip,
+.th-transcript-strip {
     touch-action: manipulation;
 }
 
 /* ---------- passages ---------- */
 
-.tv-passages {
+.th-passages {
     scroll-margin-top: 1rem;
     margin: 2rem 0 3rem;
     padding-top: 1rem;
-    border-top: 1px solid var(--tv-border);
+    border-top: 1px solid var(--th-border);
 }
 
-.tv-passages:focus {
+.th-passages:focus {
     outline: none;
 }
 
-.tv-passages-head {
+.th-passages-head {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
@@ -267,17 +267,17 @@
     gap: 0.5rem 1rem;
 }
 
-.tv-passage-actions {
+.th-passage-actions {
     display: flex;
     flex-wrap: wrap;
     gap: 0.5rem;
 }
 
-.tv-interview {
-    border-bottom: 1px solid var(--tv-border);
+.th-interview {
+    border-bottom: 1px solid var(--th-border);
 }
 
-.tv-interview > summary {
+.th-interview > summary {
     display: flex;
     align-items: baseline;
     justify-content: space-between;
@@ -287,36 +287,36 @@
     list-style-position: inside;
 }
 
-.tv-interview > summary::before {
+.th-interview > summary::before {
     content: "▸";
     flex: 0 0 auto;
-    color: var(--tv-muted);
+    color: var(--th-muted);
 }
 
-.tv-interview[open] > summary::before {
+.th-interview[open] > summary::before {
     content: "▾";
 }
 
-.tv-interview > summary::-webkit-details-marker {
+.th-interview > summary::-webkit-details-marker {
     display: none;
 }
 
-.tv-interview-title {
+.th-interview-title {
     flex: 1 1 auto;
     font-weight: 600;
 }
 
-.tv-interview-count {
+.th-interview-count {
     flex: 0 0 auto;
-    color: var(--tv-muted);
+    color: var(--th-muted);
     font-size: 0.85rem;
 }
 
-.tv-interview-body {
+.th-interview-body {
     padding: 0.25rem 0.25rem 1rem 1.25rem;
 }
 
-.tv-interview-tools {
+.th-interview-tools {
     display: flex;
     flex-wrap: wrap;
     gap: 0.5rem 1rem;
@@ -325,70 +325,70 @@
     font-size: 0.85rem;
 }
 
-.tv-passage {
+.th-passage {
     display: grid;
     grid-template-columns: 4.5rem 1fr;
     gap: 0.75rem;
     margin-bottom: 0.75rem;
 }
 
-.tv-passage-line {
+.th-passage-line {
     font-size: 0.8rem;
     font-variant-numeric: tabular-nums;
 }
 
-.tv-passage p {
+.th-passage p {
     margin: 0;
 }
 
 /* ---------- compact row density ----------
-   The layout adds tv-density-<tier> from the number of interviews, so compact
+   The layout adds th-density-<tier> from the number of interviews, so compact
    strips stay readable in a small collection and tight in a large one.
      roomy   10 or fewer     cozy  11-30     snug  31-100     tight  over 100 */
 
-.topic-viz,
-.tv-density-tight {
-    --tv-row-h: 1.25rem;
-    --tv-strip-h: 0.8rem;
-    --tv-name-size: 0.75rem;
+.themes,
+.th-density-tight {
+    --th-row-h: 1.25rem;
+    --th-strip-h: 0.8rem;
+    --th-name-size: 0.75rem;
 }
 
-.tv-density-snug {
-    --tv-row-h: 1.5rem;
-    --tv-strip-h: 1rem;
-    --tv-name-size: 0.8rem;
+.th-density-snug {
+    --th-row-h: 1.5rem;
+    --th-strip-h: 1rem;
+    --th-name-size: 0.8rem;
 }
 
-.tv-density-cozy {
-    --tv-row-h: 2rem;
-    --tv-strip-h: 1.35rem;
-    --tv-name-size: 0.85rem;
+.th-density-cozy {
+    --th-row-h: 2rem;
+    --th-strip-h: 1.35rem;
+    --th-name-size: 0.85rem;
 }
 
-.tv-density-roomy {
-    --tv-row-h: 2.5rem;
-    --tv-strip-h: 1.75rem;
-    --tv-name-size: 0.95rem;
+.th-density-roomy {
+    --th-row-h: 2.5rem;
+    --th-strip-h: 1.75rem;
+    --th-name-size: 0.95rem;
 }
 
-.tv-density-cozy .tv-row,
-.tv-density-roomy .tv-row {
+.th-density-cozy .th-row,
+.th-density-roomy .th-row {
     margin-bottom: 0.25rem;
 }
 
-.tv-density-roomy .tv-name {
+.th-density-roomy .th-name {
     flex-basis: 13rem;
 }
 
-/* ---------- size modes (visualization-size in _data/theme.yml) ----------
+/* ---------- size modes (themes-size in _data/theme.yml) ----------
    compact: the strips above as-is, in columns, for large collections.
    large:   one tall bar per interview with its name above, for smaller ones. */
 
-.tv-size-large .tv-rows {
+.th-size-large .th-rows {
     column-width: auto;
 }
 
-.tv-size-large .tv-row {
+.th-size-large .th-row {
     flex-direction: column;
     align-items: stretch;
     gap: 0.25rem;
@@ -396,7 +396,7 @@
     margin-bottom: 1.25rem;
 }
 
-.tv-size-large .tv-name {
+.th-size-large .th-name {
     flex: 0 0 auto;
     justify-content: flex-start;
     gap: 0.75rem;
@@ -405,47 +405,47 @@
     line-height: 1.4;
 }
 
-.tv-size-large .tv-name-count {
+.th-size-large .th-name-count {
     font-size: 0.9rem;
     font-weight: 400;
 }
 
-.tv-size-large .tv-strip {
+.th-size-large .th-strip {
     flex: 0 0 auto;
     height: 3.5rem;
 }
 
 @media (max-width: 575.98px) {
-    .tv-rows {
+    .th-rows {
         column-width: auto;
     }
 
     /* two topics per row, so the picker doesn't push the bars and transcript a screen down */
-    .tv-topic-list {
+    .th-topic-list {
         grid-template-columns: repeat(auto-fill, minmax(8.5rem, 1fr));
     }
 
-    .tv-topic {
+    .th-topic {
         padding: 0.45rem 0.5rem 0.55rem;   /* a little taller for fingertips */
     }
 
-    .tv-size-compact .tv-row {
-        height: max(var(--tv-row-h), 1.75rem);
+    .th-size-compact .th-row {
+        height: max(var(--th-row-h), 1.75rem);
     }
 
-    .tv-size-compact .tv-name {
+    .th-size-compact .th-name {
         flex-basis: 8rem;
     }
 
-    .tv-size-large .tv-strip {
+    .th-size-large .th-strip {
         height: 2.5rem;
     }
 
-    .tv-controls {
+    .th-controls {
         margin-left: 0;
     }
 
-    .tv-passage {
+    .th-passage {
         grid-template-columns: 1fr;
         gap: 0.1rem;
     }
@@ -454,84 +454,84 @@
 /* ---------- print: passages only ---------- */
 
 @media print {
-    /* only on the visualization page: print the passages without the site chrome */
-    body:has(.topic-viz) > *:not(main) {
+    /* only on the Themes page: print the passages without the site chrome */
+    body:has(.themes) > *:not(main) {
         display: none !important;
     }
 
-    .topic-viz {
+    .themes {
         max-width: none;
         margin: 0 !important;
         padding: 0;
     }
 
-    .tv-passages {
+    .th-passages {
         margin: 0;
         padding: 0;
         border: 0;
     }
 
-    .tv-interview {
+    .th-interview {
         border: 0;
     }
 
-    .tv-interview:not([open]),
-    .tv-print-one .tv-interview:not(.tv-print-target) {
+    .th-interview:not([open]),
+    .th-print-one .th-interview:not(.th-print-target) {
         display: none;
     }
 
-    .tv-interview > summary {
+    .th-interview > summary {
         padding: 0;
         margin: 1.2em 0 0.5em;
         font-size: 13pt;
         break-after: avoid;
     }
 
-    .tv-interview > summary::before {
+    .th-interview > summary::before {
         content: none;
     }
 
-    .tv-interview-body {
+    .th-interview-body {
         padding: 0;
     }
 
-    .tv-passage {
+    .th-passage {
         grid-template-columns: 4rem 1fr;
         break-inside: avoid;
     }
 
-    .tv-passage a {
+    .th-passage a {
         color: inherit;
         text-decoration: none;
     }
 }
 
 /* ---------- rows labelled by interview ----------
-   topic-viz-label set to a non-person field (e.g. title) in _data/theme.yml. Titles run
+   themes-label set to a non-person field (e.g. title) in _data/theme.yml. Titles run
    longer than names, so compact columns are wider and give the label more room
    (full label on hover). */
 
-.tv-by-title.tv-size-compact .tv-rows {
+.th-by-title.th-size-compact .th-rows {
     column-width: 36rem;
 }
 
-.tv-by-title.tv-size-compact .tv-name {
+.th-by-title.th-size-compact .th-name {
     flex-basis: 17rem;
 }
 
 @media (max-width: 575.98px) {
-    .tv-by-title.tv-size-compact .tv-name {
+    .th-by-title.th-size-compact .th-name {
         flex-basis: 9rem;
     }
 }
 
 /* ---------- selected person ----------
    Selecting a name moves that row to the top (see orderRows in
-   _includes/transcript/js/visualization-js.html), spans it across every column and
+   _includes/transcript/js/themes-js.html), spans it across every column and
    gives it a tall strip. Laid out as a grid: name and line count, then the small
    "Minimize" button, on one line; the strip below across the full width. */
 
-.topic-viz .tv-row.is-selected {
+.themes .th-row.is-selected {
     column-span: all;
     display: grid;
     grid-template-columns: auto auto 1fr;
@@ -541,10 +541,10 @@
     height: auto;
     margin: 0.25rem 0 1.25rem;
     padding-bottom: 1rem;
-    border-bottom: 1px solid var(--tv-strip);
+    border-bottom: 1px solid var(--th-strip);
 }
 
-.topic-viz .tv-row.is-selected .tv-name {
+.themes .th-row.is-selected .th-name {
     grid-column: 1;
     justify-content: flex-start;
     gap: 0.75rem;
@@ -552,17 +552,17 @@
     line-height: 1.4;
 }
 
-.topic-viz .tv-row.is-selected .tv-name-count {
+.themes .th-row.is-selected .th-name-count {
     font-size: 0.9rem;
     font-weight: 400;
 }
 
 /* "Minimize" button: only on the selected row, just right of the line count */
-.tv-unselect {
+.th-unselect {
     display: none;
 }
 
-.topic-viz .tv-row.is-selected .tv-unselect {
+.themes .th-row.is-selected .th-unselect {
     display: inline-block;
     grid-column: 2;
     justify-self: start;
@@ -572,34 +572,34 @@
 }
 
 /* who is speaking, under the label (rows labelled by interview only) */
-.tv-row-who {
+.th-row-who {
     display: none;
 }
 
-.topic-viz .tv-row.is-selected .tv-row-who {
+.themes .th-row.is-selected .th-row-who {
     display: block;
     grid-column: 1 / -1;
     margin-top: -0.4rem;
-    color: var(--tv-muted);
+    color: var(--th-muted);
     font-size: 0.9rem;
 }
 
-.topic-viz .tv-row.is-selected .tv-strip {
+.themes .th-row.is-selected .th-strip {
     grid-column: 1 / -1;
     height: 5rem;
 }
 
 @media (max-width: 575.98px) {
-    .topic-viz .tv-row.is-selected .tv-strip {
+    .themes .th-row.is-selected .th-strip {
         height: 3.5rem;
     }
 }
 
 /* ---------- interview page topic bar ----------
-   _includes/transcript/item/transcript-viz.html, drawn by
-   _includes/transcript/js/topic-strip-js.html. The topic buttons reuse .tv-topic. */
+   _includes/transcript/item/transcript-themes.html, drawn by
+   _includes/transcript/js/topic-strip-js.html. The topic buttons reuse .th-topic. */
 
-.tv-transcript-strip {
+.th-transcript-strip {
     display: block;
     width: 100%;
     height: 3.5rem;
@@ -607,24 +607,24 @@
     cursor: pointer;
 }
 
-.tv-transcript-topics {
+.th-transcript-topics {
     grid-template-columns: repeat(auto-fill, minmax(9.5rem, 1fr));
 }
 
-.tv-transcript-actions {
+.th-transcript-actions {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
     gap: 0.5rem 0.75rem;
 }
 
-.tv-across {
+.th-across {
     font-size: 0.875rem;
 }
 
 /* the thinner copy in the player bar (.media-dock in _sass/_ohd.scss) */
-.media-dock-strip.tv-transcript-strip {
-    --tv-strip: #e6e9ed;
+.media-dock-strip.th-transcript-strip {
+    --th-strip: #e6e9ed;
     height: 1.5rem;
     margin: 0;
 }

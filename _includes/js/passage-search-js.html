@@ -1,0 +1,264 @@
+{%- comment -%} Passage search page script (layout: passage-search).
+  Pagefind loads only the index pieces a query needs. Filters (theme, interview) are Pagefind filters; their
+  counts come back with every search. Results are grouped by interview: the group list comes from the interview
+  counts, and each group's passages are fetched only when the group is drawn. {%- endcomment -%}
+<style>
+#ps-root [hidden] { display: none !important; } /* beats d-flex on rows that start hidden */
+    .ps-band { border-left: 4px solid var(--bs-primary, #0d6efd); padding-left: 1rem; }
+  .ps-n { opacity: .65; font-size: .85em; }
+  .ps-dot { display: inline-block; width: .7em; height: .7em; border-radius: 50%; margin-right: .35em; flex: none; }
+  .ps-facet-label { display: flex; align-items: baseline; }
+  .ps-chip { display: inline-flex; align-items: center; gap: .4rem; border: 1px solid var(--bs-border-color, #ccc); border-radius: 2rem; background: var(--bs-body-bg, #fff); padding: .15rem .35rem .15rem .75rem; font-size: .9rem; }
+  .ps-chip button { border: 0; background: none; font-size: 1.1rem; line-height: 1; padding: 0 .35rem; color: inherit; }
+  .ps-interview { margin-bottom: 1.5rem; border: 1px solid var(--bs-border-color, #dee2e6); border-radius: .5rem; overflow: hidden; }
+  .ps-interview > header { display: flex; justify-content: space-between; align-items: baseline; gap: 1rem; padding: .75rem 1rem; background: var(--bs-tertiary-bg, #f4f5f7); border-bottom: 1px solid var(--bs-border-color, #dee2e6); }
+  .ps-interview h3 { margin: 0; font-size: 1.15rem; }
+  .ps-interview ul { padding: 1rem 1rem 0; margin: 0; }
+  .ps-interview .ps-foot { padding: 0 1rem 1rem; }
+  .ps-passage { margin-bottom: .85rem; padding: .7rem .9rem; border: 1px solid var(--bs-border-color, #dee2e6); border-radius: .4rem; background: var(--bs-body-bg, #fff); }
+  .ps-passage blockquote { margin: 0; font-size: .94rem; line-height: 1.55; }
+  .ps-passage mark { padding: 0 .1em; font-weight: 600; }
+  .ps-cite { margin: .45rem 0 0; font-size: .84rem; color: var(--bs-secondary-color, #555); }
+  .ps-cite .ps-dot { margin-left: .5rem; }
+</style>
+<script type="module">
+(function () {
+  var root = document.getElementById('ps-root');
+  var base = root.dataset.base, SHOWN = 4, GROUPS = 10, FILTER_AT = 30, INDEX_URL = root.dataset.index;
+  var colors = JSON.parse(document.getElementById('ps-colors').textContent);
+  var el = {
+    q: document.getElementById('ps-q'), explore: document.getElementById('ps-explore'),
+    facets: document.getElementById('ps-facets'), active: document.getElementById('ps-active'), chips: document.getElementById('ps-chips'),
+    head: document.getElementById('ps-results-head'), heading: document.getElementById('ps-results-heading'), sort: document.getElementById('ps-sort'),
+    out: document.getElementById('ps-results'), more: document.getElementById('ps-more'), msg: document.getElementById('ps-msg'), count: document.getElementById('ps-filter-count')
+  };
+  // size: values shown before "Show all". Topic Index = the most-used Topic Index terms.
+  var FACETS = [
+    { key: 'term', label: 'Topic Index', plural: 'topics and terms', open: true, size: 10 },
+    { key: 'theme', label: 'Theme', plural: 'themes', open: true, size: 99 },
+    { key: 'interview', label: 'Interview', plural: 'interviews', open: true, size: 8 }
+  ];
+  var state = { q: '', theme: [], term: [], interview: [], sort: 'count' };
+  var ui = { theme: { showAll: false, filter: '' }, term: { showAll: false, filter: '' }, interview: { showAll: false, filter: '' } };
+  var pf = null, totals = {}, counts = {}, groups = [], drawn = 0, run = 0, cur = null;
+  var collator = new Intl.Collator('en', { numeric: true, sensitivity: 'base' });
+
+  function esc(s) { var d = document.createElement('div'); d.textContent = s == null ? '' : String(s); return d.innerHTML; }
+  function plural(n, w) { return n.toLocaleString() + ' ' + w + (n === 1 ? '' : 's'); }
+  function colorOf(t) { return colors[String(t).toLowerCase()] || '#999'; }
+  function hasFilters() { return state.q || state.theme.length || state.term.length || state.interview.length; }
+
+  async function load() {
+    if (pf) return pf;
+    try { pf = await import(base + 'pagefind/pagefind.js'); await pf.init(); totals = await pf.filters(); }
+    catch (e) { pf = null; el.msg.textContent = 'Search is not available here. Build the search index first (rake search_index).'; throw e; }
+    return pf;
+  }
+  // theme and term narrow (all); interview is "any" since a passage belongs to one interview.
+  // skip: a facet left out, to count that facet's other values as if it were unselected
+  function filterOpts(skip) {
+    var f = {};
+    if (state.theme.length) f.theme = { all: state.theme };
+    if (state.term.length) f.term = { all: state.term };
+    if (state.interview.length && skip !== 'interview') f.interview = { any: state.interview };
+    return Object.keys(f).length ? { filters: f } : {};
+  }
+
+  // ---- url ----
+  function readUrl() {
+    var p = new URLSearchParams(location.search);
+    state.q = p.get('q') || ''; state.theme = p.getAll('theme').filter(Boolean); state.term = p.getAll('term').filter(Boolean); state.interview = p.getAll('interview').filter(Boolean);
+    state.sort = p.get('sort') === 'alpha' ? 'alpha' : 'count';
+    el.q.value = state.q; el.sort.value = state.sort;
+  }
+  function writeUrl() {
+    var p = new URLSearchParams();
+    if (state.q) p.set('q', state.q);
+    state.theme.forEach(function (t) { p.append('theme', t); });
+    state.term.forEach(function (t) { p.append('term', t); });
+    state.interview.forEach(function (t) { p.append('interview', t); });
+    if (state.sort !== 'count') p.set('sort', state.sort);
+    var s = p.toString(); history.replaceState(null, '', location.pathname + (s ? '?' + s : ''));
+  }
+
+  // ---- facets ----
+  function buildFacets() {
+    el.facets.innerHTML = FACETS.map(function (f, i) {
+      var id = 'ps-facet-' + i;
+      var filter = f.key !== 'theme' ? '<label class="form-label small d-block" id="' + id + '-fl" hidden>Filter ' + f.plural + '<input type="search" class="form-control form-control-sm mt-1 ps-facet-filter" data-facet="' + f.key + '"></label>' : '';
+      var tail = f.key === 'term' ? '<a class="btn btn-sm btn-outline-primary mt-2" href="' + esc(INDEX_URL) + '">Browse the full index &rarr;</a>' : '';
+      return '<fieldset class="mb-3"><legend class="mb-1"><button type="button" class="browse-facet-toggle btn btn-link" id="' + id + '-toggle" aria-expanded="' + f.open + '" aria-controls="' + id + '" data-facet="' + f.key + '">' + f.label + '</button></legend>' +
+        '<div id="' + id + '"' + (f.open ? '' : ' hidden') + '>' + filter + '<ul class="list-unstyled mb-1" data-values="' + f.key + '"></ul>' +
+        '<button type="button" class="btn btn-sm btn-link px-0 ps-facet-more" data-facet="' + f.key + '" hidden></button>' + tail + '</div></fieldset>';
+    }).join('');
+  }
+  function renderFacets() {
+    FACETS.forEach(function (f, i) {
+      var fs = document.getElementById('ps-facet-' + i).parentNode; fs.hidden = f.key === 'term' && !Object.keys(totals.term || {}).length;
+      var id = 'ps-facet-' + i, sel = state[f.key], c = counts[f.key] || {}, u = ui[f.key];
+      var entries = Object.keys(totals[f.key] || {}).map(function (v) { return [v, c[v] || 0]; })
+        .filter(function (e) { return e[1] > 0 || sel.indexOf(e[0]) > -1; });
+      entries.sort(function (a, b) { return (sel.indexOf(b[0]) > -1) - (sel.indexOf(a[0]) > -1) || b[1] - a[1] || collator.compare(a[0], b[0]); });
+      var needle = u.filter.trim().toLowerCase();
+      var matching = needle ? entries.filter(function (e) { return e[0].toLowerCase().indexOf(needle) > -1; }) : entries;
+      var limit = Math.max(f.size, sel.length), shown = (u.showAll || needle) ? matching : matching.slice(0, limit);
+      el.facets.querySelector('[data-values="' + f.key + '"]').innerHTML = shown.length ? shown.map(function (e, n) {
+        var cid = id + '-' + n, dot = f.key === 'theme' ? '<span class="ps-dot" style="background:' + colorOf(e[0]) + '" aria-hidden="true"></span>' : '';
+        return '<li class="form-check"><input class="form-check-input" type="checkbox" id="' + cid + '" data-facet="' + f.key + '" value="' + esc(e[0]) + '"' + (sel.indexOf(e[0]) > -1 ? ' checked' : '') + '>' +
+          '<label class="form-check-label ps-facet-label" for="' + cid + '">' + dot + '<span>' + esc(e[0]) + ' <span class="text-body-secondary" aria-hidden="true">(' + e[1].toLocaleString() + ')</span><span class="visually-hidden">, ' + plural(e[1], 'passage') + '</span></span></label></li>';
+      }).join('') : '<li class="small text-body-secondary">No matching values</li>';
+      var more = el.facets.querySelector('.ps-facet-more[data-facet="' + f.key + '"]');
+      more.hidden = !!needle || matching.length <= limit;
+      more.textContent = u.showAll ? 'Show fewer ' + f.plural : 'Show all ' + matching.length + ' ' + f.plural;
+      var fl = document.getElementById(id + '-fl'); if (fl) fl.hidden = entries.length <= FILTER_AT;
+    });
+    var n = state.theme.length + state.term.length + state.interview.length;
+    el.count.textContent = n ? '(' + n + ')' : '';
+  }
+  function renderChips() {
+    var chips = [];
+    state.term.forEach(function (t) { chips.push({ f: 'term', v: t, html: esc(t), label: t }); });
+    state.theme.forEach(function (t) { chips.push({ f: 'theme', v: t, html: '<span class="ps-dot" style="background:' + colorOf(t) + '"></span>' + esc(t), label: 'theme ' + t }); });
+    state.interview.forEach(function (t) { chips.push({ f: 'interview', v: t, html: esc(t), label: 'interview ' + t }); });
+    el.active.hidden = !(chips.length || state.q);
+    el.chips.innerHTML = (state.q ? '<li class="ps-chip"><span>“' + esc(state.q) + '”</span><button type="button" data-chip="q" aria-label="Remove search text">&times;</button></li>' : '') +
+      chips.map(function (c) { return '<li class="ps-chip"><span class="d-inline-flex align-items-baseline">' + c.html + '</span><button type="button" data-chip="' + c.f + '" data-value="' + esc(c.v) + '" aria-label="Remove ' + esc(c.label) + '">&times;</button></li>'; }).join('');
+  }
+
+  // ---- search ----
+  async function search() {
+    var my = ++run; writeUrl(); renderChips();
+    if (!hasFilters()) {
+      counts = totals; renderFacets(); groups = []; el.out.replaceChildren(); el.more.hidden = true; el.msg.textContent = '';
+      el.head.hidden = true; if (el.explore) el.explore.hidden = false; return;
+    }
+    if (el.explore) el.explore.hidden = true; el.head.hidden = false;
+    el.heading.textContent = 'Searching…';
+    var p; try { p = await load(); } catch (e) { return; }
+    var r = await (state.q ? p.debouncedSearch(state.q, filterOpts(), 200) : p.search(null, filterOpts()));
+    if (r === null || my !== run) return; // a newer search replaced this one
+    cur = { q: state.q, theme: state.theme.slice(), term: state.term.slice(), interview: state.interview.slice() };
+    counts = Object.assign({}, r.filters || {});
+    if (state.interview.length) { // so more interviews can be added: count them without the interview filter itself
+      var r2 = await (state.q ? p.search(state.q, filterOpts('interview')) : p.search(null, filterOpts('interview')));
+      if (my !== run) return;
+      counts.interview = (r2.filters || {}).interview || {};
+    }
+    renderFacets();
+    var ic = counts.interview || {};
+    groups = (state.interview.length ? state.interview : Object.keys(ic)).map(function (t) { return { title: t, count: ic[t] || 0 }; }).filter(function (g) { return g.count > 0 || state.interview.length; });
+    sortGroups();
+    el.heading.textContent = r.results.length ? plural(r.results.length, 'passage') + ' in ' + plural(groups.length, 'interview') : 'No passages found';
+    el.msg.textContent = r.results.length ? '' : 'Try fewer words, or remove a filter.';
+    el.out.replaceChildren(); drawn = 0; drawGroups();
+  }
+  function sortGroups() {
+    groups.sort(function (a, b) { return state.sort === 'alpha' ? collator.compare(a.title, b.title) : (b.count - a.count || collator.compare(a.title, b.title)); });
+  }
+
+  function cite(m) {
+    var dots = (m.themes || '').split(';').filter(Boolean).map(function (t) { return '<span class="ps-dot" style="background:' + colorOf(t) + '"></span>' + esc(t); }).join(' ');
+    return [m.timestamp ? esc(m.timestamp) : '', m.speaker ? esc(m.speaker) : ''].filter(Boolean).join(' · ') + dots;
+  }
+  function markup(text) {
+    var pats = [];
+    (cur.q || '').toLowerCase().split(/\s+/).forEach(function (w) {
+      w = w.replace(/[^\p{L}\p{N}'-]/gu, ''); if (w.length < 2) return;
+      var stem = w.length > 4 ? w.replace(/(ing|ed|es|s)$/, '') : w; pats.push(rx(stem) + '[\\p{L}\\p{N}\']*');
+    });
+    cur.term.forEach(function (t) { pats.push(rx(t)); });
+    var out = esc(text); if (!pats.length) return out;
+    return out.replace(new RegExp('(?<![\\p{L}\\p{N}])(?:' + pats.join('|') + ')', 'giu'), '<mark>$&</mark>');
+  }
+  function rx(s) { return esc(s).replace(/[.*+?^${}()|[\]\\]/g, '\\$&'); }
+  function passageHtml(d) {
+    var m = d.meta || {};
+    // the link to the passage's line is built from the record's meta (the index builder stores interview and row)
+    var url = (m.row != null ? base + 'items/' + m.interview + '.html?line=' + encodeURIComponent(m.interview + m.row) : d.url) + (cur.q ? '&q=' + encodeURIComponent(cur.q) : '');
+    // the passage itself is in meta.text (the indexed content also has the term names appended)
+    var text = m.text != null ? m.text : (m.len ? d.content.slice(0, +m.len) : d.content);
+    return '<li class="ps-passage"><blockquote><p class="mb-0">' + markup(text) + '</p></blockquote>' +
+      '<div class="ps-cite">' + cite(m) + ' · <a href="' + esc(url) + '">' + (m.timestamp ? 'Open at ' + esc(m.timestamp) : 'Go to this line') + '</a></div></li>';
+  }
+  function drawGroups() {
+    var my = run, batch = groups.slice(drawn, drawn + GROUPS);
+    drawn += batch.length; el.more.hidden = drawn >= groups.length;
+    batch.forEach(function (g) {
+      var sec = document.createElement('section'); sec.className = 'ps-interview';
+      sec.innerHTML = '<header><h3><span class="ps-title">' + esc(g.title) + '</span></h3><span class="ps-n ps-count">' + (g.count ? plural(g.count, 'passage') : '') + '</span></header><ul class="list-unstyled"></ul><div class="ps-foot"></div>';
+      el.out.appendChild(sec); fillGroup(sec, g, my);
+    });
+  }
+  async function fillGroup(sec, g, my) {
+    var p = await load(), ul = sec.querySelector('ul'), foot = sec.querySelector('.ps-foot');
+    var f = {}; if (cur.theme.length) f.theme = { all: cur.theme }; if (cur.term.length) f.term = { all: cur.term }; f.interview = g.title;
+    var r = await p.search(cur.q || null, { filters: f });
+    if (my !== run || !r) return;
+    if (!r.results.length) { sec.remove(); return; }
+    sec.querySelector('.ps-count').textContent = plural(r.results.length, 'passage');
+    // passages read in the order they come in the interview, not by relevance, so all of the group's are loaded to sort them
+    var all = await Promise.all(r.results.map(function (x) { return x.data(); }));
+    if (my !== run) return;
+    all.sort(function (a, b) { return (+(a.meta || {}).row || 0) - (+(b.meta || {}).row || 0); });
+    var first = all.slice(0, SHOWN);
+    var m0 = first[0].meta || {};
+    if (m0.interview) sec.querySelector('.ps-title').innerHTML = '<a href="' + esc(base + 'items/' + m0.interview + '.html' + (cur.q ? '?q=' + encodeURIComponent(cur.q) : '')) + '">' + esc(g.title) + '</a>' + (m0.year ? ' <span class="ps-n">' + esc(m0.year) + '</span>' : '');
+    ul.innerHTML = first.map(passageHtml).join('');
+    if (all.length > SHOWN) {
+      var btn = document.createElement('button');
+      btn.type = 'button'; btn.className = 'btn btn-sm btn-outline-primary'; btn.textContent = 'Show all ' + all.length + ' passages';
+      btn.addEventListener('click', function () {
+        var n = ul.children.length; ul.insertAdjacentHTML('beforeend', all.slice(SHOWN).map(passageHtml).join('')); btn.remove();
+        var a = ul.children[n] && ul.children[n].querySelector('a'); if (a) a.focus();
+      });
+      foot.appendChild(btn);
+    } else ul.style.paddingBottom = '.1rem';
+  }
+
+  // ---- events ----
+  function toggle(key, v, on) { var a = state[key], i = a.indexOf(v); if (on && i < 0) a.push(v); if (!on && i > -1) a.splice(i, 1); }
+  function refocus(sel) { var n = el.facets.querySelector(sel); if (n) n.focus(); }
+
+  document.getElementById('ps-form').addEventListener('submit', function (e) { e.preventDefault(); state.q = el.q.value.trim(); search(); });
+  el.q.addEventListener('input', function () { state.q = el.q.value.trim(); search(); });
+  el.q.addEventListener('focus', function () { load().then(function () { renderFacets(); }).catch(function () {}); }, { once: true });
+  el.more.addEventListener('click', drawGroups);
+  el.sort.addEventListener('change', function () { state.sort = el.sort.value; writeUrl(); sortGroups(); el.out.replaceChildren(); drawn = 0; drawGroups(); });
+  document.getElementById('ps-clear').addEventListener('click', function () { state.q = ''; state.theme = []; state.term = []; state.interview = []; el.q.value = ''; search(); el.q.focus(); });
+  // landing: the most-used terms, as the same filter the sidebar offers
+  function renderTopTerms() {
+    var ul = document.getElementById('ps-top-terms'); if (!ul) return;
+    var t = totals.term || {};
+    ul.innerHTML = Object.keys(t).sort(function (a, b) { return t[b] - t[a] || collator.compare(a, b); }).slice(0, 24).map(function (k) {
+      return '<li><button type="button" class="btn btn-sm btn-outline-primary ps-term" data-term="' + esc(k) + '">' + esc(k) + ' <span class="ps-n">' + t[k].toLocaleString() + '</span></button></li>';
+    }).join('');
+    if (!ul.children.length && el.explore) el.explore.querySelector('.ps-band').hidden = true;
+  }
+  if (el.explore) el.explore.addEventListener('click', function (e) {
+    var b = e.target.closest('.ps-term'); if (!b) return;
+    toggle('term', b.dataset.term, true); search(); el.q.focus();
+  });
+
+  el.facets.addEventListener('change', function (e) {
+    var t = e.target; if (t.type !== 'checkbox') return;
+    toggle(t.dataset.facet, t.value, t.checked); search();
+    setTimeout(function () { refocus('input[data-facet="' + t.dataset.facet + '"][value="' + CSS.escape(t.value) + '"]'); }, 0);
+  });
+  el.facets.addEventListener('click', function (e) {
+    var b = e.target.closest('button'); if (!b) return;
+    if (b.classList.contains('browse-facet-toggle')) {
+      var open = b.getAttribute('aria-expanded') !== 'true'; b.setAttribute('aria-expanded', open);
+      document.getElementById(b.getAttribute('aria-controls')).hidden = !open;
+    } else if (b.classList.contains('ps-facet-more')) { ui[b.dataset.facet].showAll = !ui[b.dataset.facet].showAll; renderFacets(); }
+  });
+  el.facets.addEventListener('input', function (e) { if (e.target.classList.contains('ps-facet-filter')) { ui[e.target.dataset.facet].filter = e.target.value; renderFacets(); } });
+  el.chips.addEventListener('click', function (e) {
+    var b = e.target.closest('button'); if (!b) return;
+    if (b.dataset.chip === 'q') { state.q = ''; el.q.value = ''; } else toggle(b.dataset.chip, b.dataset.value, false);
+    search(); el.q.focus();
+  });
+
+  buildFacets(); readUrl();
+  load().then(function () { renderTopTerms(); search(); }).catch(function () { search(); });
+})();
+</script>

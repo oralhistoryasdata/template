@@ -14,34 +14,34 @@ search-and-filters: true ## true/false --> determines if the search and filter o
 search-and-filters-sticky: true ## true/false --> determines if the search and filter options are sticky to the top of the page as a user scrolls down a transcript
 
 ##########
-# Visualization page / Oral History as Data Options 
+# Themes page / Oral History as Data Options 
 # 
-as-data: true ## true/false --> determines if the "As Data" button and modal that pops up if you click it will appear at the top right of the visualization page
-transcript-contents: true ## true/false --> determines if the Passages section (passages for the selected topic, grouped by interview and printable) appears below the color-coded bars on the visualization page
+as-data: true ## true/false --> determines if the "As Data" button and modal that pops up if you click it will appear at the top right of the Themes page
+transcript-contents: true ## true/false --> determines if the Passages section (passages for the selected topic, grouped by interview and printable) appears below the color-coded bars on the Themes page
 
-# The visualization is drawn from small JSON files written at build time by _plugins/topic_viz_index.rb (no rake task needed),
+# The Themes page is drawn from small JSON files written at build time by _plugins/themes_index.rb (no rake task needed),
 # so it stays fast for any collection size. Choose how the bars are displayed:
-visualization-size: auto ## large / compact / auto --> large = one tall bar per interview with its name above (best for smaller collections); compact = thin strips in columns (best for large collections); auto = picks by number of interviews
-visualization-compact-threshold: 30 ## with auto, switch to compact when there are more interviews than this
+themes-size: auto ## large / compact / auto --> large = one tall bar per interview with its name above (best for smaller collections); compact = thin strips in columns (best for large collections); auto = picks by number of interviews
+themes-compact-threshold: 30 ## with auto, switch to compact when there are more interviews than this
 # compact rows adjust to the collection size automatically: tallest with 10 or fewer interviews, then 11-30, 31-100, and thinnest over 100
-topic-viz-tags: filters ## filters / all --> filters = only the tags listed in _data/filters.csv; all = every tag found in the transcripts
-topic-viz-label: auto ## auto / any metadata field (e.g. title) --> names each bar. auto = interviewee (or person_name on person records); another field, like title, gives each interview its own bar with "With <interviewee>" shown when it's selected; an empty value falls back to title
-topic-viz-output: assets/data/topic-viz ## where the visualization's index and per-topic JSON files are written
+themes-tags: filters ## filters / all --> filters = only the tags listed in _data/filters.csv; all = every tag found in the transcripts
+themes-label: auto ## auto / any metadata field (e.g. title) --> names each bar. auto = interviewee (or person_name on person records); another field, like title, gives each interview its own bar with "With <interviewee>" shown when it's selected; an empty value falls back to title
+themes-output: assets/data/themes ## where the Themes index and per-theme JSON files are written
 
 ##########
-# Subject Index / Oral History as Data Options
+# Topic Index / Oral History as Data Options
 #
-# A subject index lists the specific people, places and things that come up in the interviews, each with the names
-# gathered under it, and links to every passage. It is built from _data/subject-map.csv (tools/transcript-prep can
-# write it) by _plugins/subject_map_index.rb. Without that file these options do nothing.
-subject-index: true ## true/false --> false if you remove the Subject Index page (pages/subject-index.md); interview pages then stop linking to it
-subject-drawer: true ## true/false --> determines if interview pages offer "In this interview", a list of the subjects mentioned there that the reader calls up
-subject-map-context-words: 25 ## how many words are shown on either side of a subject in each passage on the Subject Index page
-subject-map-related: 6 ## how many "see also" subjects to list for each subject (0 for none)
+# A topic index lists the specific people, places and things that come up in the interviews, each with the names
+# gathered under it, and links to every passage. It is built from _data/topic-index.csv (tools/transcript-prep can
+# write it) by _plugins/topic_index.rb. Without that file these options do nothing.
+topic-index: true ## true/false --> false if you remove the Topic Index page (pages/topic-index.md); interview pages then stop linking to it
+topic-drawer: true ## true/false --> determines if interview pages offer "In this interview", a list of the subjects mentioned there that the reader calls up
+topic-index-context-words: 25 ## how many words are shown on either side of a subject in each passage on the Topic Index page
+topic-index-related: 6 ## how many "see also" subjects to list for each subject (0 for none)
 
 ### JSON downloads ###
 # If you turn the below option `json-generation` to true, you'll need to run the rake command `generate_json` -- that command will generate the json files for your collection.
-# This only affects the JSON downloads; the visualization no longer uses it.
+# This only affects the JSON downloads; the Themes page no longer uses it.
 json-generation: true ## true/false --> defaults to false. If true, each interview page gets a "Download JSON" button (the collection download is always offered).
 
 
@@ -71,9 +71,9 @@ heading-font-family:  # headings, navigation, buttons and labels | default for O
 
 ##########
 # HOME PAGE
-# The optional visualization on the home page is a composite of the transcripts color-coded representation 
+# The optional Themes overview on the home page is a composite of the transcripts color-coded representation 
 # To turn it off, either don't include a filters or change the value below to false.
-home-page-visualization: true # true / false, if true, the visualization will appear on the home page
+home-page-themes: true # true / false, if true, the Themes overview will appear on the home page
 # if false or there's no _data/filters.csv, the image defined by featured-image will be used as a featured image on the homepage
 
 # featured image is used in home page banner and in meta markup to represent the collection

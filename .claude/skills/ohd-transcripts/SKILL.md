@@ -1,9 +1,11 @@
 ---
 name: ohd-transcripts
-description: Turn interview or oral history transcripts (.docx, .pdf, .rtf, .txt, .vtt, .srt) into Oral History as Data transcript CSVs, then work out the collection's 10-20 topics and tag them line by line for the topic bar and visualization page. Use when someone wants to add, convert, process, code or tag transcripts in an OHD / CollectionBuilder oral history site, or to create or revise _data/filters.csv.
+description: Turn interview or oral history transcripts (.docx, .pdf, .rtf, .txt, .vtt, .srt) into Oral History as Data transcript CSVs, then work out the collection's 10-20 topics and tag them line by line for the theme bar and the Themes page. Use when someone wants to add, convert, process, code or tag transcripts in an OHD / CollectionBuilder oral history site, or to create or revise _data/filters.csv.
 ---
 
 # OHD transcripts: convert, find topics, tag
+
+On the site, the topics in `_data/filters.csv` are called **Themes** (the Themes page and the theme bar on interview pages), and the people-places-things finding aid is the **Topic Index** (`_data/topic-index.csv`). This skill still says "topics" for the filters.csv list, to match the `tags` column.
 
 You are helping someone prepare interviews for an Oral History as Data site. They may not be
 technical. Work from the root of the site (the folder holding `_config.yml` and `_data/`).
@@ -140,7 +142,7 @@ The times come from the transcript's own timestamps, not from you. If it reports
 `"has_times": false`, tell the person the Index tab will list the sections without times to
 jump to.
 
-A subject index (`_data/subject-map.csv`: the places, organizations, events and ways of doing
+A topic index (`_data/topic-index.csv`: the places, organizations, events and ways of doing
 things particular to the collection) is made in step 5 of the browser tool in
 `tools/transcript-prep/`, which also writes a `_processing/` folder recording what was
 nominated, kept and left out. This skill does not build
@@ -156,5 +158,5 @@ Report, per interview, how many lines are tagged and the count for each topic. P
 topics that ended up nearly empty or that dominate, and suggest adjusting the list if so.
 Remind the person that each interview also needs a row in the metadata CSV (objectid, title,
 `display_template: transcript`, and `object_location` for audio or video), and offer to add
-those rows. Offer to preview the site (`bundle exec jekyll serve`) so they can see the topic
-bars on the interview pages and the Visualization page.
+those rows. Offer to preview the site (`bundle exec jekyll serve`) so they can see the theme
+bars on the interview pages and the Themes page.
