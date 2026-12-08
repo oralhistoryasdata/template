@@ -48,6 +48,16 @@ jobs:
         run: bundle exec jekyll build --baseurl "${{ steps.pages.outputs.base_path }}"
         env:
           JEKYLL_ENV: production
+      - name: Build passage search index
+        # Pagefind index for the Search page, written into _site/pagefind (same as `rake search_index`).
+        # Reads the transcript CSVs and the built site; no AI and no API key involved.
+        # Skipped when `passage-search: false` is set in _data/theme.yml.
+        run: |
+          if grep -qE '^passage-search:[[:space:]]*false' _data/theme.yml; then
+            echo "passage-search is off in _data/theme.yml; skipping the search index"
+          else
+            bundle exec ruby utilities/build_search_index.rb --force
+          fi
       - name: Upload artifact
         # Automatically uploads an artifact from the './_site' directory by default
         uses: actions/upload-pages-artifact@v3
