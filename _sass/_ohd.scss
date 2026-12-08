@@ -468,3 +468,221 @@ body.media-dock-open {
     }
     .home-org a { color: inherit; }
 }
+
+
+/*
+    The Index tab on an interview page (_includes/transcript/item/index-display.html).
+
+    A scannable list: when the section starts (if the transcript has times), what it covers, and a
+    quiet link to where it starts in the transcript. A section's description opens under its title.
+    Hairlines, not boxes; type and one accent do the work. Colours come from Bootstrap's variables, so
+    the OHD look, a Bootswatch theme and base-layout: CB all restyle it.
+*/
+
+.interview-index {
+    --index-muted: var(--bs-secondary-color, #6c757d);
+    --index-rule: var(--bs-border-color, #dee2e6);
+    --index-focus: var(--bs-primary, #0d6efd);
+    --index-time-col: 0rem;
+    --index-gap: 1rem;
+    max-width: 54rem;
+    margin-bottom: 3rem;
+
+    &.has-times { --index-time-col: 4.75rem; }
+}
+
+/* ---------- search, count, expand all ---------- */
+.index-tools {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem 1.5rem;
+    margin: 0.5rem 0 1rem;
+}
+
+.index-search {
+    display: flex;
+    align-items: center;
+    flex: 1 1 18rem;
+    max-width: 26rem;
+    gap: 0.5rem;
+
+    .form-control { min-width: 0; }
+    .btn { white-space: nowrap; }
+}
+
+.index-summary {
+    display: flex;
+    align-items: baseline;
+    gap: 0.75rem;
+    font-family: var(--ohd-font-ui, inherit);
+    font-size: 0.9375rem;
+    color: var(--index-muted);
+
+    .btn-link {
+        padding: 0.25rem 0.1rem;
+        font-size: inherit;
+    }
+}
+
+/* ---------- the list ---------- */
+.index-list {
+    border-top: 1px solid var(--index-rule);
+}
+
+.index-item {
+    border-bottom: 1px solid var(--index-rule);
+}
+
+.index-row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas: "title link";
+    column-gap: var(--index-gap);
+    align-items: baseline;
+    padding: 0.2rem 0;
+
+    .has-times & {
+        grid-template-columns: var(--index-time-col) minmax(0, 1fr) auto;
+        grid-template-areas: "time title link";
+    }
+}
+
+.index-time {
+    grid-area: time;
+    font-family: var(--ohd-font-ui, inherit);
+    font-size: 0.875rem;
+    font-variant-numeric: tabular-nums;
+    color: var(--index-muted);
+    white-space: nowrap;
+
+    .btn-link {
+        font: inherit;
+        text-decoration: none;
+        color: inherit;
+        &:hover { text-decoration: underline; }
+    }
+}
+
+.index-heading {
+    grid-area: title;
+    margin: 0;
+    font: inherit;
+}
+
+.index-toggle {
+    display: flex;
+    align-items: baseline;
+    gap: 0.6rem;
+    width: 100%;
+    padding: 0.55rem 0;
+    border: 0;
+    background: none;
+    text-align: start;
+    font-family: var(--ohd-font-ui, inherit);
+    font-size: 1.0625rem;
+    font-weight: 650;
+    line-height: 1.35;
+    color: var(--bs-emphasis-color, inherit);
+
+    /* chevron right after the title text; points down when the section is open */
+    &::after {
+        content: "";
+        flex: none;
+        width: 0.45em;
+        height: 0.45em;
+        border-right: 2px solid var(--index-muted);
+        border-bottom: 2px solid var(--index-muted);
+        transform: translateY(-0.15em) rotate(45deg);
+    }
+    &.collapsed::after { transform: translateY(-0.2em) rotate(-45deg); }
+
+    &:hover .index-title {
+        text-decoration: underline;
+        text-decoration-thickness: 1px;
+        text-underline-offset: 0.2em;
+    }
+}
+
+.index-line-link {
+    grid-area: link;
+    display: inline-flex;
+    align-items: baseline;
+    gap: 0.3em;
+    padding: 0.4rem 0.5rem;
+    margin-right: -0.5rem;
+    border-radius: 0.25rem;
+    font-family: var(--ohd-font-ui, inherit);
+    font-size: 0.9375rem;
+    font-weight: 500;
+    white-space: nowrap;
+    text-decoration: none;
+
+    &[hidden] { display: none; }
+    &:hover { text-decoration: underline; text-underline-offset: 0.2em; }
+
+    .index-arrow { transition: transform 0.15s ease-out; }
+    &:hover .index-arrow { transform: translateX(0.15em); }
+}
+
+.index-toggle:focus-visible,
+.index-line-link:focus-visible,
+.index-time .btn-link:focus-visible {
+    outline: 2px solid var(--index-focus);
+    outline-offset: 2px;
+}
+
+/* ---------- an opened section ---------- */
+.index-body .index-description {
+    max-width: 62ch;
+    margin: 0 0 1.1rem;
+    font-family: var(--ohd-font-read, inherit);
+    font-size: 1rem;
+    line-height: 1.65;
+
+    /* lined up under the title, past the time column */
+    .has-times & { margin-left: calc(var(--index-time-col) + var(--index-gap)); }
+}
+
+.index-highlight {
+    padding: 0 0.1em;
+    border-radius: 0.15em;
+    background: var(--ohd-mark, #fce781);
+    color: inherit;
+}
+
+/* ---------- phones: the time and link share a line above the title ---------- */
+@media (max-width: 575.98px) {
+    .interview-index { --index-gap: 0.75rem; }
+
+    .index-row,
+    .has-times .index-row {
+        grid-template-columns: minmax(0, 1fr) auto;
+        grid-template-areas:
+            "time link"
+            "title title";
+        padding-top: 0.45rem;
+    }
+    /* without times there is no first line to share */
+    .interview-index:not(.has-times) .index-row {
+        grid-template-areas:
+            "title title"
+            "link link";
+    }
+
+    .index-toggle { padding-top: 0.1rem; }
+    .index-line-link { margin-right: -0.5rem; }
+    .has-times .index-body .index-description { margin-left: 0; }
+    .index-search { max-width: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .index-line-link .index-arrow { transition: none; }
+}
+
+@media print {
+    .index-tools { display: none; }
+    .index-body { display: block !important; }
+    .index-toggle::after { display: none; }
+}
