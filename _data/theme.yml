@@ -15,8 +15,28 @@ search-and-filters-sticky: true ## true/false --> determines if the search and f
 index-links: transcript ## transcript / media --> what a section in the Index tab links to. transcript = the line where the section starts (works for any interview, with or without recordings or timestamps); media = plays the recording at the section's time
 
 ##########
-# Themes page / Oral History as Data Options 
-# 
+# Optional layers: on when their data is there
+#
+# Themes, the Transcript Index and the Topic Index are each a spreadsheet in _data/: write it by hand, or draft it
+# with Transcript Prep (tools/transcript-prep/) or the Claude Code skills (.claude/skills/) and review it.
+# Search is built from the transcripts themselves (rake search_index; the GitHub Actions build does it for you).
+# A layer appears once its file exists; its link in _data/config-nav.csv (the "requires" column) shows only then.
+# Set any of these to false to turn a layer off even when its data is there. Run `rake ohd:status` to see what is on.
+themes-page: true ## true/false --> the Themes page and its nav link; needs _data/filters.csv (or themes-tags: all)
+passage-search: true ## true/false --> the Search page and its nav link; false also skips the search index in the GitHub Actions build
+
+# "How this was made" notes (optional). Leave blank for no note. Fill one in to tell readers how a layer was made,
+# e.g. "Coded by hand by project staff" or "Drafted with Claude Sonnet 5.5 in Transcript Prep, then reviewed and
+# corrected by project staff". It appears as a short note on the Themes page, the Index tab and the Topic Index page.
+# made-with-link: a page that says more (e.g. /about.html#methods); leave blank for none.
+themes-made-with: # "Themes chosen and passages coded by hand by the project team."
+transcript-index-made-with: "Sections drafted by Claude Sonnet 5.5, then reviewed by the project team."
+topic-index-made-with: "Drafted by Kimi3, then reviewed by the project team."
+made-with-link:
+
+##########
+# Themes page / Oral History as Data Options
+#
 as-data: true ## true/false --> determines if the "As Data" button and modal that pops up if you click it will appear at the top right of the Themes page
 transcript-contents: true ## true/false --> determines if the Passages section (passages for the selected topic, grouped by interview and printable) appears below the color-coded bars on the Themes page
 
@@ -33,9 +53,10 @@ themes-output: assets/data/themes ## where the Themes index and per-theme JSON f
 # Topic Index / Oral History as Data Options
 #
 # A topic index lists the specific people, places and things that come up in the interviews, each with the names
-# gathered under it, and links to every passage. It is built from _data/topic-index.csv (tools/transcript-prep can
-# write it) by _plugins/topic_index.rb. Without that file these options do nothing.
-topic-index: true ## true/false --> false if you remove the Topic Index page (pages/topic-index.md); interview pages then stop linking to it
+# gathered under it, and links to every passage. It is built from _data/topic-index.csv (write it by hand, or draft it
+# with tools/transcript-prep or the ohd-topic-index skill) by _plugins/topic_index.rb. Without that file these options
+# do nothing and the page is left out of the nav.
+topic-index: true ## true/false --> false takes the Topic Index out of the nav and interview pages stop linking to it (the drawer below can stay)
 topic-drawer: true ## true/false --> determines if interview pages offer "In this interview", a list of the subjects mentioned there that the reader calls up
 topic-index-context-words: 25 ## how many words are shown on either side of a subject in each passage on the Topic Index page
 topic-index-related: 6 ## how many "see also" subjects to list for each subject (0 for none)

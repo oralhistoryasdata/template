@@ -9,5 +9,8 @@ custom-foot: topic-index/topic-index-js.html
 ---
 <div class="container my-4 topic-index">
   {{ content }}
+  {%- if site.data.topic_index and site.data.topic_index.size > 0 %}
+  {% include made-with-note.html text=site.data.theme.topic-index-made-with %}
+  {%- endif %}
   {% include topic-index/page.html %}
 </div>

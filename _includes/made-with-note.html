@@ -1,0 +1,16 @@
+{%- comment -%}
+
+    "How this was made" note for an optional layer (Themes, Transcript Index, Topic Index).
+
+    Shown only when the matching *-made-with option in _data/theme.yml has text, e.g.
+        {% include made-with-note.html text=site.data.theme.topic-index-made-with %}
+    Links to made-with-link (theme.yml) when one is set.
+
+{%- endcomment -%}
+{%- assign mw_text = include.text | strip -%}
+{%- if mw_text != "" -%}
+{%- assign mw_link = site.data.theme.made-with-link | strip -%}
+<p class="made-with small text-muted{% if include.class %} {{ include.class }}{% endif %}">
+  <span class="fw-semibold">How this was made:</span> {{ mw_text }}{% if mw_link != "" %} <a href="{{ mw_link | relative_url }}" class="link-secondary">About this collection</a>{% endif %}
+</p>
+{%- endif -%}
