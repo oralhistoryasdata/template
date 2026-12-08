@@ -221,6 +221,46 @@
     }
   };
 
+  /* ---------- splitting long paragraphs ---------- */
+
+  var SPLIT = {
+    system: [
+      'You are helping an oral history project break very long paragraphs of an interview transcript into shorter ones, so that readers and search can land on the part they want.',
+      'Each paragraph is given as numbered sentences: [sentence number] (word count) text. Answer only with the JSON object described, referring to sentences by number. Never quote, correct or rewrite the transcript.'
+    ].join('\n'),
+    user: function (cells, target, min) {
+      return [
+        'For each paragraph below, choose where new paragraphs should begin.',
+        '',
+        'Rules:',
+        '- Give the numbers of the sentences that should START a new paragraph. Never give 0: the first sentence always starts the first paragraph.',
+        '- Break where the speaker turns to a new subject, a new story or episode, a new person or place, a different time, or from telling to reflecting. Do not break in the middle of a thought, an anecdote or a list, or between a sentence and its direct follow-up ("And that was why.").',
+        '- Aim for paragraphs of about ' + target + ' words and never under ' + min + ' words. Use the word counts. A paragraph that is long but one single story may be broken at its quietest point; every paragraph here is too long and needs at least one break.',
+        '- Every number must be a sentence number that appears in that paragraph.',
+        '',
+        cells.map(function (cell) {
+          return '<paragraph line="' + cell.line + '">\n' + cell.sentences.map(function (s, n) { return '[' + n + '] (' + s.words + ') ' + s.text; }).join('\n') + '\n</paragraph>';
+        }).join('\n\n')
+      ].join('\n');
+    },
+    schema: {
+      type: 'object',
+      properties: {
+        paragraphs: {
+          type: 'array',
+          items: {
+            type: 'object',
+            properties: { line: { type: 'integer' }, starts: { type: 'array', items: { type: 'integer' } } },
+            required: ['line', 'starts'],
+            additionalProperties: false
+          }
+        }
+      },
+      required: ['paragraphs'],
+      additionalProperties: false
+    }
+  };
+
   /* ---------- the subject index ---------- */
 
   // What the index is for. Every request in this step carries it.
@@ -404,5 +444,5 @@
     }
   };
 
-  root.OHDPrompts = { format: FORMAT, discover: DISCOVER, index: INDEX, consolidate: CONSOLIDATE, tag: TAG, portrait: PORTRAIT, nominate: NOMINATE, frame: FRAME, sort: SORT, kinds: KINDS, reasons: REASONS };
+  root.OHDPrompts = { format: FORMAT, discover: DISCOVER, index: INDEX, consolidate: CONSOLIDATE, tag: TAG, split: SPLIT, portrait: PORTRAIT, nominate: NOMINATE, frame: FRAME, sort: SORT, kinds: KINDS, reasons: REASONS };
 })(typeof window !== 'undefined' ? window : globalThis);

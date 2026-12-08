@@ -125,6 +125,30 @@ model marked the line as being about it.
 Export writes `subject-map.csv` (columns `domain,tag,group,terms`) and adds a `terms` column
 to each transcript, listing the subjects of each line.
 
+## Long paragraphs
+
+Search, topics and the subject index all work one paragraph (one row) at a time, so a paragraph
+of 300 words is a blunt result. When a transcript has paragraphs longer than a set number of
+words (230 by default), step 1 says so, and a "Long paragraphs" panel at the top of step 2 can
+break them up. It only ever cuts between sentences; the words are not changed.
+
+- **Propose splits by rule** needs no AI. Each long paragraph is cut into pieces of roughly
+  150 words, at the sentence end nearest the even position, drawn toward a sentence that opens
+  like a new thought ("And then", "So", "Anyway", "Later").
+- **Ask the AI where to split** sends the paragraph as numbered sentences and gets back the
+  sentence numbers where a new paragraph should begin: at a new subject, story, person or
+  time, not in the middle of an anecdote. A program checks the answer (valid numbers, no piece
+  under about 35 words, no piece still over the limit) and falls back to the rule for any
+  paragraph the model skipped.
+- **You see every proposal** (the pieces, with word counts) and can untick any before choosing
+  "Apply". The first piece keeps the speaker, time and tags; later pieces have no speaker or time,
+  which is how the site already shows a turn that continues, and carry the same tags.
+- **Undo** puts an interview's paragraphs back as they were read (topics, tags and an index made
+  since are removed), so run the split before step 2's "Find topics".
+
+`tools/audit-cell-length.py` (no AI, Python only) reports how many paragraphs in a folder of
+transcript CSVs are over a limit, if you want to know before you start.
+
 ## The record of the processing
 
 Export also writes a `_processing/` folder (into the .zip, and into the site when you save
@@ -173,8 +197,9 @@ interview".
 - `js/readers.js` — file formats to text, and the .zip writer.
 - `js/concepts.js` — the subject index: which lines belong to which subject, the checks on
   what the model nominates, filing it under headings, and the `subject-map.csv` format. The rules match `_plugins/subject_map_index.rb`. No browser APIs.
+- `js/split.js` — cutting long paragraphs between sentences, by rule and by checking a model's cuts. No browser APIs.
 - `js/prompts.js` — the instructions and answer formats sent to the model.
-- `node test.js` checks `parse.js` and `concepts.js`.
+- `node test.js` checks `parse.js`, `concepts.js` and `split.js`. Node is only for developers; using the tool needs nothing but a browser.
 - `js/providers.js` — Anthropic, OpenAI-compatible and Gemini request formats.
 - `js/store.js` — keeping the work in the browser (IndexedDB).
 - `js/app.js` — the steps.

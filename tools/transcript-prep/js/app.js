@@ -25,6 +25,7 @@
     files: [],     // { uid, name, id, source, options, parsed, names, meta, candidates, index, nominated, tagged, error, open }
     topics: [],    // { tag, description, guidance, merged }
     target: 14,
+    splitWords: 230,    // a paragraph longer than this many words may be split (js/split.js)
     wantIndex: false,   // also write _data/indexes/<objectid>.csv
     subjects: [],       // the subject index: [{ tag, domain, terms: [{ label, includes, excludes, definition, group, sources }] }]
     portrait: '',       // a paragraph on what the collection is; steers the subject index
@@ -121,6 +122,7 @@
     }
     if (!result) throw new Error('This CSV has no "words" column, so it is not an OHD transcript.');
     file.parsed = result;
+    file.unsplit = null;
     file.tagged = result.rows.some(function (row) { return row.tags; });
     result.info.speakers.forEach(function (label) { if (file.names[label] === undefined) file.names[label] = ''; });
   }
@@ -268,6 +270,7 @@
     list.textContent = '';
     state.files.forEach(function (file) { list.appendChild(fileCard(file)); });
     $('step-1-next').hidden = !readyFiles().length;
+    renderSplit();
   }
 
   /* ---------- AI connection ---------- */
@@ -528,10 +531,199 @@
   // while a job runs, the things it is reading must not change under it
   function setBusy(on) {
     busy = on;
-    ['discover', 'tag-all', 'project-open', 'files', 'filters-file', 'ai-load', 'want-index', 'subject-find', 'subject-regroup', 'subject-reread', 'subject-file', 'subject-add', 'subject-limit', 'portrait', 'portrait-draft'].forEach(function (id) { $(id).disabled = on; });
-    ['file-list', 'topic-list', 'tagged-list', 'ai-panel', 'subject-list', 'subject-left'].forEach(function (id) { $(id).inert = on; $(id).classList.toggle('held', on); });
+    ['discover', 'tag-all', 'project-open', 'files', 'filters-file', 'ai-load', 'want-index', 'subject-find', 'subject-regroup', 'subject-reread', 'subject-file', 'subject-add', 'subject-limit', 'portrait', 'portrait-draft', 'split-rules', 'split-ai', 'split-words'].forEach(function (id) { $(id).disabled = on; });
+    ['file-list', 'topic-list', 'tagged-list', 'ai-panel', 'subject-list', 'subject-left', 'split-review'].forEach(function (id) { $(id).inert = on; $(id).classList.toggle('held', on); });
     $('topic-add').disabled = on || state.topics.length >= MAX_TOPICS;
     markSteps();
+  }
+
+  /* ---------- long paragraphs (an option in step 2, before topics are found) ---------- */
+
+  var proposals = null;   // [{ file, line, cuts, by, pieces, on }]; proposed splits, not yet applied
+
+  function splitOptions() { return { trigger: state.splitWords, target: Math.round(state.splitWords * 0.65), min: 35 }; }
+
+  function longCells() {
+    var out = [];
+    readyFiles().forEach(function (file) {
+      OHDSplit.longRows(file.parsed.rows, state.splitWords).forEach(function (line) { out.push({ file: file, line: line }); });
+    });
+    return out;
+  }
+
+  // a proposed split of one paragraph, or null if it cannot be cut between sentences
+  function propose(file, line, cuts, by) {
+    var text = file.parsed.rows[line].words;
+    var list = OHDSplit.sentences(text);
+    cuts = OHDSplit.repair(list, cuts, splitOptions());
+    if (!cuts.length) return null;
+    return { file: file, line: line, cuts: cuts, by: by, pieces: OHDSplit.pieces(text, list, cuts), on: true };
+  }
+
+  function renderSplit() {
+    var cells = longCells();
+    var undo = readyFiles().filter(function (file) { return file.unsplit; });
+    var words = cells.map(function (cell) { return OHDSplit.wordCount(cell.file.parsed.rows[cell.line]); });
+    var inFiles = {};
+    cells.forEach(function (cell) { inFiles[cell.file.uid] = true; });
+    var hint = $('split-hint');
+    hint.hidden = !cells.length;
+    hint.textContent = cells.length ? plural(cells.length, 'paragraph') + ' (longest ' + Math.max.apply(null, words) + ' words) ' + (cells.length === 1 ? 'is' : 'are') +
+      ' over ' + state.splitWords + ' words. Step 2 can split ' + (cells.length === 1 ? 'it' : 'them') + ' before topics are found.' : '';
+    $('split-panel').hidden = !cells.length && !undo.length && !proposals;
+    $('split-words').value = state.splitWords;
+    $('split-summary').textContent = cells.length ?
+      plural(cells.length, 'paragraph') + ' in ' + plural(Object.keys(inFiles).length, 'interview') + ' ' + (cells.length === 1 ? 'is' : 'are') + ' longer than ' + state.splitWords + ' words (the longest is ' + Math.max.apply(null, words) + ').' :
+      'No paragraph is longer than ' + state.splitWords + ' words.';
+    $('split-rules').disabled = $('split-ai').disabled = busy || !cells.length;
+    var box = $('split-undo');
+    box.textContent = '';
+    undo.forEach(function (file) {
+      box.appendChild(el('button', { type: 'button', class: 'small', text: 'Undo the splits in ' + file.name,
+        title: 'Puts the paragraphs back as they were read. Topics, tags and an index made since are removed.', onclick: function () {
+          file.parsed.rows = file.unsplit;
+          file.unsplit = null;
+          file.index = null; file.candidates = null; file.nominated = null;
+          file.tagged = file.parsed.rows.some(function (row) { return row.tags; });
+          located = null; proposals = null;
+          renderFiles(); render(); touch();
+        } }));
+      box.appendChild(document.createTextNode(' '));
+    });
+    renderSplitReview();
+  }
+
+  function renderSplitReview() {
+    var box = $('split-review');
+    box.textContent = '';
+    box.hidden = !proposals;
+    if (!proposals) return;
+    var count = el('span', { class: 'grow' });
+    var apply = el('button', { type: 'button', class: 'primary', onclick: applySplits });
+    var tally = function () {
+      var on = proposals.filter(function (p) { return p.on; });
+      count.textContent = plural(on.length, 'split') + ' chosen of ' + proposals.length + ' proposed';
+      apply.textContent = 'Apply ' + plural(on.length, 'split');
+      apply.disabled = !on.length;
+    };
+    var byFile = [];
+    proposals.forEach(function (p) { if (byFile.indexOf(p.file) < 0) byFile.push(p.file); });
+    byFile.forEach(function (file, n) {
+      var mine = proposals.filter(function (p) { return p.file === file; });
+      var details = el('details', {}, el('summary', { text: file.name + ': ' + plural(mine.length, 'paragraph') }));
+      if (n === 0) details.setAttribute('open', '');
+      mine.forEach(function (p) {
+        var check = el('input', { type: 'checkbox', onchange: function () { p.on = check.checked; tally(); } });
+        check.checked = p.on;
+        var item = el('div', { class: 'card' }, el('label', { class: 'check' }, check,
+          ' Line ' + p.line + ' into ' + p.pieces.length + ' paragraphs (' + p.pieces.map(function (t) { return OHDSplit.wordCount({ words: t }); }).join(' + ') + ' words), chosen by ' + (p.by === 'ai' ? 'the AI' : 'rule')));
+        p.pieces.forEach(function (text) { item.appendChild(el('p', { class: 'split-piece', text: OHDSplit.plain(text).replace(/\s+/g, ' ').trim() })); });
+        details.appendChild(item);
+      });
+      box.appendChild(details);
+    });
+    box.appendChild(el('div', { class: 'next-row' }, count,
+      el('button', { type: 'button', text: 'Discard these', onclick: function () { proposals = null; renderSplit(); } }), apply));
+    tally();
+  }
+
+  function applySplits() {
+    var made = 0, files = 0;
+    var byFile = {};
+    (proposals || []).forEach(function (p) {
+      if (!p.on) return;
+      (byFile[p.file.uid] = byFile[p.file.uid] || { file: p.file, plan: {} }).plan[p.line] = p.cuts;
+      made++;
+    });
+    Object.keys(byFile).forEach(function (key) {
+      var file = byFile[key].file;
+      var result = OHDSplit.apply(file.parsed.rows, byFile[key].plan);
+      if (!file.unsplit) file.unsplit = file.parsed.rows;
+      file.parsed.rows = result.rows;
+      // the line numbers of an index move with the lines
+      (file.index || []).forEach(function (section) { if (result.map[section.start] !== undefined) section.start = result.map[section.start]; });
+      files++;
+    });
+    var by = proposals.some(function (p) { return p.on && p.by === 'ai'; }) ? 'AI' : 'rule';
+    state.log.push({ at: new Date().toISOString(), job: 'Splitting long paragraphs', step: 2, service: by === 'AI' ? serviceName() : 'rules', model: by === 'AI' ? (state.ai.model || '') : '',
+      interviews: files, requests: 0, seconds: 0, outcome: plural(made, 'paragraph') + ' of more than ' + state.splitWords + ' words split between sentences' });
+    proposals = null;
+    located = null;
+    renderFiles();
+    render();
+    saveNow();
+    say(plural(made, 'paragraph') + ' split. Topics are found on the new, shorter paragraphs.', '', true);
+  }
+
+  function splitByRule() {
+    say('');
+    if (busy) return;
+    proposals = longCells().map(function (cell) {
+      return propose(cell.file, cell.line, OHDSplit.ruleCuts(OHDSplit.sentences(cell.file.parsed.rows[cell.line].words), splitOptions()), 'rule');
+    }).filter(Boolean);
+    if (!proposals.length) { proposals = null; say('None of these paragraphs can be cut between sentences.'); }
+    renderSplit();
+  }
+
+  function splitByAI() {
+    say('');
+    if (busy || !connectionReady()) return;
+    var options = splitOptions();
+    var byFile = [];
+    longCells().forEach(function (cell) {
+      var entry = byFile.filter(function (e) { return e.file === cell.file; })[0];
+      if (!entry) byFile.push(entry = { file: cell.file, cells: [] });
+      entry.cells.push({ line: cell.line, sentences: OHDSplit.sentences(cell.file.parsed.rows[cell.line].words) });
+    });
+    // as many paragraphs to a request as fit in the chosen amount of text
+    var plan = byFile.map(function (entry) {
+      var batches = [], batch = [], length = 0;
+      entry.cells.forEach(function (cell) {
+        var size = cell.sentences.reduce(function (n, sentence) { return n + sentence.text.length + 14; }, 0);
+        if (batch.length && (length + size > state.ai.chunk || batch.length >= 12)) { batches.push(batch); batch = []; length = 0; }
+        batch.push(cell);
+        length += size;
+      });
+      if (batch.length) batches.push(batch);
+      return { file: entry.file, batches: batches, cells: entry.cells, count: batches.length };
+    });
+    var chosen = {};
+    var run = startRun({ name: 'Suggesting splits', step: 2, box: $('split-progress'), plan: plan });
+    var work = function (entry) {
+      return entry.batches.reduce(function (chain, batch, n) {
+        return chain.then(function () {
+          run.begin(entry.file, n, 'Reading');
+          return ask(run, { system: OHDPrompts.split.system, user: OHDPrompts.split.user(batch, options.target, options.min), schema: OHDPrompts.split.schema, name: 'paragraph_splits' });
+        }).then(function (answer) {
+          run.tick(entry.file);
+          (Array.isArray(answer.paragraphs) ? answer.paragraphs : []).forEach(function (item) {
+            if (batch.some(function (cell) { return cell.line === item.line; })) chosen[entry.file.uid + ':' + item.line] = item.starts;
+          });
+        });
+      }, Promise.resolve()).then(function () { run.close(entry.file, plural(entry.cells.length, 'paragraph') + ' read'); });
+    };
+    work.failed = function (entry, error) {
+      run.close(entry.file, (error.message || String(error)) + (error.detail ? ' ' + error.detail : ''), true);
+    };
+    inTurn(plan, work, run).then(function (failed) {
+      var made = [];
+      plan.forEach(function (entry) {
+        entry.cells.forEach(function (cell) {
+          var key = entry.file.uid + ':' + cell.line;
+          var p = chosen[key] ? propose(entry.file, cell.line, chosen[key], 'ai') : null;
+          // a paragraph the model did not answer for is cut by rule, unless the job was stopped
+          if (!p && !run.stopped) p = propose(entry.file, cell.line, OHDSplit.ruleCuts(cell.sentences, options), 'rule');
+          if (p) made.push(p);
+        });
+      });
+      proposals = made.length ? made : null;
+      var bad = failed ? ' ' + plural(failed, 'interview') + ' could not be read by the model; its paragraphs have rule-based proposals instead.' : '';
+      run.end(run.stopped ? 'Stopped. What was read is below.' : 'Done. Look over the proposals below.' + bad, !!failed);
+      renderSplit();
+    }).catch(function (error) {
+      run.end('Stopped because of a problem.', true);
+      fail(error);
+    });
   }
 
   /* ---------- step 2: find topics ---------- */
@@ -1704,7 +1896,7 @@
   /* ---------- keeping work: in this browser, and as a project file ---------- */
 
   function projectData() {
-    return { app: 'ohd-transcript-prep', version: 3, step: state.step, topics: state.topics, target: state.target, wantIndex: state.wantIndex, subjects: state.subjects, portrait: state.portrait, portraitBy: state.portraitBy, limit: state.limit, headings: state.headings, decisions: state.decisions, log: state.log, files: state.files.filter(ready) };
+    return { app: 'ohd-transcript-prep', version: 3, step: state.step, topics: state.topics, target: state.target, wantIndex: state.wantIndex, splitWords: state.splitWords, subjects: state.subjects, portrait: state.portrait, portraitBy: state.portraitBy, limit: state.limit, headings: state.headings, decisions: state.decisions, log: state.log, files: state.files.filter(ready) };
   }
 
   function hasWork(project) {
@@ -1715,6 +1907,8 @@
     state.topics = project.topics || [];
     state.target = project.target || state.target;
     state.wantIndex = !!project.wantIndex;
+    state.splitWords = project.splitWords > 0 ? project.splitWords : 230;
+    proposals = null;
     state.subjects = Array.isArray(project.subjects) ? project.subjects : [];
     state.portrait = project.portrait || '';
     state.portraitBy = project.portraitBy || '';
@@ -1757,6 +1951,8 @@
   function startFresh() {
     clearTimeout(store.timer);
     state.files = [];
+    proposals = null;
+    state.splitWords = 230;
     state.topics = [];
     state.subjects = [];
     located = null;
@@ -1868,6 +2064,7 @@
     $('target').value = state.target;
     $('target-out').textContent = state.target;
     $('want-index').checked = state.wantIndex;
+    renderSplit();
     if (state.step === 1) renderFiles();
     if (state.step === 2) renderConnection();
     if (state.step === 3) renderTopics();
@@ -1889,6 +2086,15 @@
       button.addEventListener('click', function () { say(''); go(parseInt(button.dataset.go, 10)); });
     });
 
+    $('split-words').addEventListener('change', function (event) {
+      var n = parseInt(event.target.value, 10);
+      state.splitWords = n >= 80 && n <= 1000 ? n : 230;
+      proposals = null;
+      renderSplit();
+      touch();
+    });
+    $('split-rules').addEventListener('click', splitByRule);
+    $('split-ai').addEventListener('click', splitByAI);
     $('files').addEventListener('change', function (event) { addFiles(event.target.files); event.target.value = ''; });
     var drop = $('drop');
     ['dragenter', 'dragover'].forEach(function (name) { drop.addEventListener(name, function (event) { event.preventDefault(); drop.classList.add('over'); }); });

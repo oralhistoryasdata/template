@@ -52,6 +52,7 @@
         <span><b>Choose files</b> or drop them here</span>
       </label>
       <div id="file-list"></div>
+      <p class="hint" id="split-hint" hidden></p>
       <div class="next-row" id="step-1-next" hidden>
         <button type="button" class="quiet" id="export-plain">Download transcripts without topics</button>
         <button type="button" class="primary" data-go="2">Next: find topics</button>
@@ -62,6 +63,22 @@
     <section id="step-2" class="step" hidden>
       <h2>Find the topics</h2>
       <p>An AI model reads each interview and lists what it covers, then combines those lists into one set of topics for the whole collection. You review and edit that set before anything is tagged.</p>
+
+      <fieldset class="panel" id="split-panel" hidden>
+        <legend>Long paragraphs (optional)</legend>
+        <p id="split-summary"></p>
+        <p class="hint">Search, topics and the subject index all work a paragraph at a time, so a very long one is hard to land on. This breaks them up between sentences, nothing else changes; the first piece keeps the speaker, time and tags, and later pieces carry the same tags. You see every proposed split and can untick any before it is applied. The AI choice uses the connection below.</p>
+        <div class="grid">
+          <label>Split paragraphs longer than <span class="with-button"><input type="number" id="split-words" min="80" max="1000" step="10"> <span>words</span></span></label>
+        </div>
+        <div class="next-row">
+          <span class="grow" id="split-undo"></span>
+          <button type="button" id="split-rules">Propose splits by rule (no AI)</button>
+          <button type="button" class="primary" id="split-ai">Ask the AI where to split</button>
+        </div>
+        <div id="split-progress" class="progress" hidden></div>
+        <div id="split-review" hidden></div>
+      </fieldset>
 
       <fieldset class="panel" id="ai-panel">
         <legend>AI connection</legend>
@@ -227,6 +244,7 @@
   <script src="js/parse.js"></script>
   <script src="js/readers.js"></script>
   <script src="js/concepts.js"></script>
+  <script src="js/split.js"></script>
   <script src="js/prompts.js"></script>
   <script src="js/providers.js"></script>
   <script src="js/store.js"></script>
