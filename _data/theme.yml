@@ -53,9 +53,21 @@ json-generation: true ## true/false --> defaults to false. If true, each intervi
 
 ##########
 # Base Layout (OHD or CollectionBuilder)
-# If you'd like the site to look like CollectionBuilder instead of the OHD look, just change the below value for base-layout to CB rather than ohd
+# If you'd like the site to look like CollectionBuilder instead of the OHD look (including its fonts), change the below value for base-layout to CB rather than OHD
 base-layout: OHD # OHD or CB
 # NOTE!!: if you change this to CB, and would like the home page to look like other CollectionBuilder sites, you'll need to change the layout on the pages/index.md file to "home-infographic" from "home-cover"
+
+##########
+# OHD FONTS and Link colors
+# Two things are designed more specifically for OHD than CB-CSV, fonts and a little bit of color
+# The primary color is set in _data/config-theme-colors.csv and the link color is set below. 
+link-color: "#2f5fc4" # recommended: "#c2410c" (burnt orange), "#2f5fc4" (bright blue)
+# Two fonts -- Brygada 1918 and Familjen Grotesk -- come with the OHD layout and are stored in this repository (assets/lib/fonts), so nothing is loaded from Google or anywhere else. 
+base-font-family:  # reading text | default for OHD is set as 'Brygada 1918'
+heading-font-family:  # headings, navigation, buttons and labels | default for OHD is set as 'Familjen Grotesk'
+# Change a name above to use a different font 
+# If it's a Google Font or other web-connected font, it needs font-cdn, which can be set below
+# If it needs a @font-face rule, set that in _sass/_custom.scss). They are ignored when base-layout is CB or a bootswatch theme is chosen.
 
 ##########
 # HOME PAGE
@@ -67,7 +79,7 @@ home-page-visualization: true # true / false, if true, the visualization will ap
 # featured image is used in home page banner and in meta markup to represent the collection
 # use either an objectid (from an item in this collect), a relative location of an image in this repo, or a full url to an image elsewhere. 
 # Note: if you are using the CB base layout as determined above, the featured image defined here will show up as the large image at top of the home page
-featured-image: gluck
+featured-image: mcmichael
 featured-image-alt-text: # add alt text if using url for featured-image (objectid will be automatic from metadata)
 # optional for CB base layout: add extra padding around collection title for a larger image feature. 
 home-title-y-padding: 12em # the margin from the top your title portion will appear.
@@ -167,11 +179,9 @@ navbar-background: bg-dark
 # Choose from: brite; cerulean; cosmo; cyborg; darkly; flatly; journal; litera; lumen; lux; materia; minty; morph; pulse; quartz; sandstone; simplex; sketchy; slate; solar; spacelab; superhero; united; vapor; yeti; zephyr
 bootswatch: # leave blank or comment out for plain bootstrap
 
-# THEME FONTS [optional!]
+# THEME TEXT [optional!]
 base-font-size: 1.2em
 text-color: "#191919"
-link-color: "#0d6efd"
-base-font-family: # comment out for bootstrap defaults. e.g. Roboto
 font-cdn: # add font stylesheet, e.g. <link href="https://fonts.googleapis.com/css?family=Roboto&display=swap" rel="stylesheet">
 
 # THEME ICONS [optional!]
