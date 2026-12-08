@@ -21,8 +21,9 @@
 (function () {
   'use strict';
 
+  // the page's container; a "## Themes" heading also gets id="themes", so check for the data source
   var root = document.getElementById('themes');
-  if (!root) return;
+  if (!root || !root.hasAttribute('data-source')) return;
 
   var SITE = root.getAttribute('data-root') || '';
   var SOURCE = root.getAttribute('data-source');

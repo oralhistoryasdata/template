@@ -1,12 +1,12 @@
-display_name,stub,dropdown_parent
-About,/about.html
-Themes,/themes.html
-Search,/search/
-Transcripts,/browse.html
-Browse by
-Topic Index,/topic-index.html,Browse by
-Subjects,/subjects.html,Browse by
-Locations,/locations.html,Browse by
-Map,/map.html,Browse by
-Timeline,/timeline.html,Browse by
-Data,/data.html,Browse by
+display_name,stub,dropdown_parent,requires
+About,/about.html,,
+Themes,/themes.html,,themes
+Search,/search/,,search
+Transcripts,/browse.html,,
+Browse by,,,
+Topic Index,/topic-index.html,Browse by,topic-index
+Subjects,/subjects.html,Browse by,
+Locations,/locations.html,Browse by,
+Map,/map.html,Browse by,
+Timeline,/timeline.html,Browse by,
+Data,/data.html,Browse by,

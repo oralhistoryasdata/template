@@ -20,6 +20,19 @@ custom-foot: transcript/js/themes-js.html
 {%- elsif th-count <= 100 -%}{%- assign th-density = 'snug' -%}
 {%- else -%}{%- assign th-density = 'tight' -%}{%- endif -%}
 
+{%- comment -%} No Themes yet (no _data/filters.csv), or turned off with themes-page: false; see _plugins/feature_switches.rb {%- endcomment -%}
+{%- if site.data.ohd_features.themes == false -%}
+<div class="container p-4 p-md-5">
+  {{ content }}
+  <div class="alert alert-warning">
+    {%- if site.data.theme.themes-page == false -%}
+    The Themes page is turned off for this collection.
+    {%- else -%}
+    This collection has no Themes yet. Add <code>_data/filters.csv</code> (the themes, one per row) and tag the transcript lines with them, by hand or with Transcript Prep (<code>tools/transcript-prep/</code>) or the <code>ohd-transcripts</code> skill, then rebuild the site.
+    {%- endif -%}
+  </div>
+</div>
+{%- else -%}
 <div class="container p-4 p-md-5 themes th-size-{{ th-size }} th-density-{{ th-density }}" id="themes"
   data-root="{{ '' | relative_url }}"
   data-source="{{ site.data.themes.output | default: 'assets/data/themes' | prepend: '/' | relative_url }}">
@@ -29,6 +42,7 @@ custom-foot: transcript/js/themes-js.html
       {% include transcript/filters-data-download-modal.html %}
     {% endunless %}
     {{ content }}
+    {% include made-with-note.html text=site.data.theme.themes-made-with %}
   </div>
 
   <noscript>
@@ -97,3 +111,4 @@ custom-foot: transcript/js/themes-js.html
   <h3>Data Access</h3>
   {% include transcript/download-json-button.html %}
 </div>
+{%- endif -%}
