@@ -67,14 +67,14 @@
       <fieldset class="panel" id="split-panel" hidden>
         <legend>Long paragraphs (optional)</legend>
         <p id="split-summary"></p>
-        <p class="hint">Search, topics and the topic index all work a paragraph at a time, so a very long one is hard to land on. This breaks them up between sentences, nothing else changes; the first piece keeps the speaker, time and tags, and later pieces carry the same tags. You see every proposed split and can untick any before it is applied. The AI choice uses the connection below.</p>
+        <p class="hint">Search, topics and the topic index all work a paragraph at a time, so a very long one is hard to land on. This breaks them up between sentences, nothing else changes; the first piece keeps the speaker, time and tags, and later pieces carry the same tags. You see every proposed split and can untick any before it is applied. The rule is the default: it is quick, free and repeatable. The AI choice, which looks for a change of subject, uses the connection below.</p>
         <div class="grid">
           <label>Split paragraphs longer than <span class="with-button"><input type="number" id="split-words" min="80" max="1000" step="10"> <span>words</span></span></label>
         </div>
         <div class="next-row">
           <span class="grow" id="split-undo"></span>
-          <button type="button" id="split-rules">Propose splits by rule (no AI)</button>
-          <button type="button" class="primary" id="split-ai">Ask the AI where to split</button>
+          <button type="button" class="primary" id="split-rules">Propose splits by rule (recommended, no AI)</button>
+          <button type="button" id="split-ai">Ask the AI where to split instead</button>
         </div>
         <div id="split-progress" class="progress" hidden></div>
         <div id="split-review" hidden></div>
