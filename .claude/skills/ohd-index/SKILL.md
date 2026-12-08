@@ -3,9 +3,9 @@ name: ohd-index
 description: Write the Index tab for Oral History as Data interviews: divide each transcript into natural sections, each with a title, a short description and the line it starts on, and save them as _data/indexes/<objectid>.csv. Use when someone wants to add, draft, redo or fix interview indexes, section lists or "the Index tab" on an OHD / CollectionBuilder oral history site, with or without timestamps or recordings. Needs only Claude Code and Python 3, no API key.
 ---
 
-# OHD index: sections for the Index tab
+# OHD transcript index: sections for the Index tab
 
-An interview's **Index** tab lists its sections: a title, a two-to-four sentence description, and a
+An interview's **transcript index** (the **Index** tab) lists its sections: a title, a two-to-four sentence description, and a
 "Transcript →" link to the line where the section starts. You (the model) read the transcript and
 decide the sections; a script writes the file. This is the same job the browser tool
 `tools/transcript-prep/` does with an API key, so a person with a Claude subscription can do it here.

@@ -12,7 +12,7 @@ A small tool for getting interviews into an Oral History as Data (OHD) site:
    of doing things that are particular to this collection, under headings named for it.
 5. **Export** the files.
 
-Along the way it can also draft an **index** for each interview (the "Index" tab on its page:
+Along the way it can also draft a **transcript index** for each interview (the "Index" tab on its page:
 sections with a title, a description and the line each starts on, which the section links to).
 
 The result is the set of files the site reads: `_data/transcripts/<objectid>.csv`,
@@ -44,6 +44,7 @@ with nothing sent to an API key. Skills in `.claude/skills/`:
 
 | Skill | Does |
 |---|---|
+| `ohd-prep` | start here: walks the whole collection in order, by skills, this tool, or a mix |
 | `ohd-transcripts` | convert transcripts, find and agree the Themes, tag lines |
 | `ohd-split` | cut paragraphs over 230 words between sentences, by rule (no AI) |
 | `ohd-index` | the Index tab: titled, described sections that link to their lines |

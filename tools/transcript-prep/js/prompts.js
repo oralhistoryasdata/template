@@ -51,7 +51,7 @@
     }
   };
 
-  // sections for the interview's Index tab (_data/indexes/<objectid>.csv)
+  // sections for the interview's transcript index (the Index tab) (_data/indexes/<objectid>.csv)
   var SECTIONS = [
     'divide the interview into sections for an index that a reader can scan before reading or listening. Let the conversation set the sections: a new section begins where the talk genuinely turns to a new subject, usually with a question from the interviewer that opens one, or where the speaker moves on to a different period, place, person or kind of experience.',
     'Sections will be uneven, and that is right. One long story or extended discussion is a single section however many lines it runs; a short exchange can be a section of its own if it is a distinct subject. Do not cut an anecdote or an answer in half, do not start a section for a passing aside or a follow-up question on the same subject, and do not aim for any particular section length. The index must stay skimmable at a glance, so favor fewer, broader sections over many narrow ones. When a conversation keeps going back and forth between a few subjects, do not start a new section at every switch: keep the whole stretch as one section and list the subjects in its title. As a sanity check, most interviews end up with somewhere around ten to thirty sections; a count far beyond that means the sections are too fine, so merge neighbors. Many transcripts have few timestamps or none, so judge only from what is said. For each section give:',

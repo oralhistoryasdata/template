@@ -29,7 +29,7 @@ needs neither.
   per paragraph or turn. `tags` holds topic tags separated by `;`. The file name must equal
   the interview's `objectid` in the site's metadata CSV (named in `_config.yml`, `metadata:`).
 - `_data/indexes/<objectid>.csv` (optional) with the columns `time,title,description,line`: the
-  interview's "Index" tab. `line` is the transcript row (first row 0) each section starts on and
+  interview's transcript index (the "Index" tab). `line` is the transcript row (first row 0) each section starts on and
   is what its link goes to; `time` is looked up from the transcript's timestamps and may be blank.
 - `_data/filters.csv` with the columns `tag,description`: the topics, at most 20. Their order
   sets their colors. `tag` is a short label shown on buttons; `description` is a phrase shown
@@ -137,7 +137,7 @@ and re-run rather than editing the CSV by hand.
 
 ### 5. Index (optional)
 
-Ask whether they want an index for each interview: the "Index" tab on the interview's page,
+Ask whether they want a transcript index for each interview: the "Index" tab on the interview's page,
 which divides it into sections with a title, a short description and a link to the line each
 starts on. If so, follow the **ohd-index** skill (`.claude/skills/ohd-index/SKILL.md`); it has
 the full guidance on choosing natural sections and the commands. In short: read the numbered
