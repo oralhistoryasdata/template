@@ -37,6 +37,22 @@ and local models). It listens on your computer only.
 Step 1 needs no AI and no account: you can convert transcripts and download them without
 topics.
 
+## Without an API key: Claude Code skills
+
+With a Claude subscription and Claude Code, the same preparation can be done from this repository,
+with nothing sent to an API key. Skills in `.claude/skills/`:
+
+| Skill | Does |
+|---|---|
+| `ohd-transcripts` | convert transcripts, find and agree the Themes, tag lines |
+| `ohd-split` | cut paragraphs over 230 words between sentences, by rule (no AI) |
+| `ohd-index` | the Index tab: titled, described sections that link to their lines |
+| `ohd-topic-index` | a collection portrait, then the Topic Index (`topic-index.csv`) |
+
+All share one helper, `.claude/skills/ohd-transcripts/ohd_transcripts.py`, which does the checking
+and file writing, so the model only makes the judgments. Line tagging is the one step that is better
+in this tool for a large collection.
+
 ## The AI connection
 
 Steps 2, 4 and 5 send the text of your transcripts to the AI service you choose, using your
@@ -134,10 +150,10 @@ of 300 words is a blunt result. When a transcript has paragraphs longer than a s
 words (230 by default), step 1 says so, and a "Long paragraphs" panel at the top of step 2 can
 break them up. It only ever cuts between sentences; the words are not changed.
 
-- **Propose splits by rule** needs no AI. Each long paragraph is cut into pieces of roughly
+- **Propose splits by rule** is the default and needs no AI. Each long paragraph is cut into pieces of roughly
   150 words, at the sentence end nearest the even position, drawn toward a sentence that opens
   like a new thought ("And then", "So", "Anyway", "Later").
-- **Ask the AI where to split** sends the paragraph as numbered sentences and gets back the
+- **Ask the AI where to split instead** is optional. It sends the paragraph as numbered sentences and gets back the
   sentence numbers where a new paragraph should begin: at a new subject, story, person or
   time, not in the middle of an anecdote. A program checks the answer (valid numbers, no piece
   under about 35 words, no piece still over the limit) and falls back to the rule for any
@@ -147,6 +163,8 @@ break them up. It only ever cuts between sentences; the words are not changed.
   which is how the site already shows a turn that continues, and carry the same tags.
 - **Undo** puts an interview's paragraphs back as they were read (topics, tags and an index made
   since are removed), so run the split before step 2's "Find topics".
+
+The same rules run from Claude Code with `ohd_transcripts.py split` (see the `ohd-split` skill).
 
 `tools/audit-cell-length.py` (no AI, Python only) reports how many paragraphs in a folder of
 transcript CSVs are over a limit, if you want to know before you start.

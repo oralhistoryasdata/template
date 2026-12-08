@@ -28,8 +28,9 @@ needs neither.
 - `_data/transcripts/<objectid>.csv` with the columns `speaker,words,tags,timestamp`. One line
   per paragraph or turn. `tags` holds topic tags separated by `;`. The file name must equal
   the interview's `objectid` in the site's metadata CSV (named in `_config.yml`, `metadata:`).
-- `_data/indexes/<objectid>.csv` (optional) with the columns `time,title,description`: the
-  interview's "Index" tab.
+- `_data/indexes/<objectid>.csv` (optional) with the columns `time,title,description,line`: the
+  interview's "Index" tab. `line` is the transcript row (first row 0) each section starts on and
+  is what its link goes to; `time` is looked up from the transcript's timestamps and may be blank.
 - `_data/filters.csv` with the columns `tag,description`: the topics, at most 20. Their order
   sets their colors. `tag` is a short label shown on buttons; `description` is a phrase shown
   in the "Filter by Topic" menu.
@@ -63,6 +64,13 @@ that against what you saw. If it misread the layout, run it again with what you 
 
 Tell the person what was left out (title pages and summaries before the first turn) and
 anything that looks wrong, such as a scanned PDF with very little text.
+
+### 1b. Split long paragraphs (optional, do it now)
+
+Converted transcripts sometimes hold paragraphs of 300 words or more, which makes search, tags and
+the topic index land bluntly. Check with `ohd split --all --dry-run` and, if any are over the limit,
+follow the **ohd-split** skill (`.claude/skills/ohd-split/SKILL.md`). It cuts by rule, with no AI,
+between sentences, and changes line numbers, so do it before step 2 and not after tagging.
 
 ### 2. Find the topics
 
@@ -102,6 +110,12 @@ where `topics.json` is `{"topics": [{"tag": "farm work", "description": "work on
 
 ### 4. Tag
 
+Tagging reads every line of every interview, so in a session it suits a small collection (a dozen
+interviews or fewer). For a large one, the browser tool `tools/transcript-prep/` with an API key tags in
+parallel with one fixed prompt and is more consistent from interview to interview; say so and let the
+person choose. Either way, tag one interview at a time, run `validate` after each, and keep the tag
+vocabulary exactly as in `filters.csv`.
+
 For each interview, read the numbered lines again and write the passages for each topic as
 `{"ranges": [{"start": 12, "end": 31, "tag": "farm work"}, ...]}`:
 
@@ -124,43 +138,17 @@ and re-run rather than editing the CSV by hand.
 ### 5. Index (optional)
 
 Ask whether they want an index for each interview: the "Index" tab on the interview's page,
-which divides it into sections with a title, a short description and a link to the line each starts on.
-If so, read the numbered lines and write
-`{"sections": [{"start": 0, "title": "Family homestead; riding stride saddle", "description": "..."}, ...]}`:
-
-- let the conversation set the sections. A new section begins where the talk genuinely turns to
-  a new subject: usually a question from the interviewer that opens one, or the speaker moving
-  on to a different period, place, person or kind of experience. Sections will be uneven, and
-  that is right: a long story is one section however many lines it runs, and a short exchange can
-  be a section if it is a distinct subject. Do not cut an anecdote or an answer in half, do not
-  start a section for a passing aside, and do not aim for any particular length. The index must
-  stay skimmable at a glance, so favor fewer, broader sections over many narrow ones. When the
-  conversation keeps going back and forth between a few subjects, keep the whole stretch as one
-  section and list the subjects in its title rather than starting a section at every switch. As
-  a sanity check, most interviews end up with around ten to thirty sections; far more than that
-  means the sections are too fine, so merge neighbors.
-  Many transcripts have few timestamps or none, so judge only from what is said;
-- `start` is the line that opens the subject (the question that introduces it, not the middle
-  of an answer), and it is what the section links to;
-- `title`: the subjects covered, as short phrases separated by semicolons;
-- `description`: two to four plain sentences in the third person, naming the people and
-  places that come up. In a long section, say how the discussion moves through it, so a reader
-  can tell what is in it without opening the transcript. Summarise; do not quote.
-
-```
-python3 .claude/skills/ohd-transcripts/ohd_transcripts.py index smith_mary sections.json
-```
-
-The times come from the transcript's own timestamps, not from you. If it reports
-`"has_times": false`, tell the person the Index tab will show the sections without times; each
-section still links to the line it starts on, so the index works the same without timestamps or
-a recording.
+which divides it into sections with a title, a short description and a link to the line each
+starts on. If so, follow the **ohd-index** skill (`.claude/skills/ohd-index/SKILL.md`); it has
+the full guidance on choosing natural sections and the commands. In short: read the numbered
+lines (`ohd number ID`), write `{"sections": [{"start": 0, "title": "...", "description": "..."}]}`
+letting the conversation set the sections (uneven, skimmable, roughly ten to thirty, judged by
+subject and not by timestamps), then save with `ohd index ID sections.json`.
 
 A topic index (`_data/topic-index.csv`: the places, organizations, events and ways of doing
-things particular to the collection) is made in step 5 of the browser tool in
-`tools/transcript-prep/`, which also writes a `_processing/` folder recording what was
-nominated, kept and left out. This skill does not build
-one; point the person there if they ask.
+things particular to the collection) is built by the **ohd-topic-index** skill
+(`.claude/skills/ohd-topic-index/SKILL.md`), which also drafts a portrait of the collection first.
+Offer it once the transcripts are final.
 
 ### 6. Check and hand over
 
