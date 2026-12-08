@@ -123,6 +123,61 @@ $toc-a-color: #191919 !default;
 }
 
 
+/* collapsible facet headings (passage search Filters) */
+#ps-facets legend {
+    font-size: inherit;
+}
+.browse-search-group {
+    flex: 1 1 20rem;
+    width: auto;
+}
+.browse-facet-toggle {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    width: 100%;
+    padding: 0.25rem 0;
+    font-size: inherit;
+    font-weight: bold;
+    color: inherit;
+    text-align: start;
+    text-decoration: none;
+    /* chevron, points down when expanded */
+    &::after {
+        content: "";
+        width: 0.5em;
+        height: 0.5em;
+        margin-inline-end: 0.25em;
+        border-right: 2px solid currentColor;
+        border-bottom: 2px solid currentColor;
+        transform: rotate(45deg);
+    }
+    &[aria-expanded="false"]::after {
+        transform: rotate(-45deg);
+    }
+}
+
+/* compound object gallery: "Show N more items" / "Show fewer items" (label follows aria-expanded, which Bootstrap's collapse keeps current) */
+.compound-more-toggle {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5em;
+    &::after {
+        content: "";
+        width: 0.5em;
+        height: 0.5em;
+        border-right: 2px solid currentColor;
+        border-bottom: 2px solid currentColor;
+        transform: translateY(-0.15em) rotate(45deg);
+    }
+    .compound-more-hide { display: none; }
+    &[aria-expanded="true"] {
+        .compound-more-show { display: none; }
+        .compound-more-hide { display: inline; }
+        &::after { transform: translateY(0.1em) rotate(-135deg); }
+    }
+}
+
 /* map */
 #mapContainer { height: 750px; z-index: 98; }
 .map-thumb {
