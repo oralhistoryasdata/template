@@ -1,0 +1,69 @@
+/*
+    Bootstrap's own blue (#0d6efd) lives in CSS variables and in a number of components
+    that config-theme-colors.csv (buttons only) and theme.yml's link-color do not reach.
+    This hands both colors to those places: links and .btn-link, focus rings, checked
+    boxes, active tabs / pills / menu items / pages, progress bars.
+    Loaded by assets/css/cb.scss; a color that is left blank keeps Bootstrap's.
+*/
+@use "sass:color";
+@use "sass:math";
+@use "sass:meta";
+
+$primary: "" !default;
+$link: "" !default;
+
+@function rgb-list($c) {
+    @return #{math.round(color.channel($c, "red", $space: rgb))}, #{math.round(color.channel($c, "green", $space: rgb))}, #{math.round(color.channel($c, "blue", $space: rgb))};
+}
+
+@if $primary != "" {
+    :root {
+        --bs-primary: #{$primary};
+        --bs-primary-rgb: #{rgb-list($primary)};
+        --bs-focus-ring-color: #{rgba($primary, 0.25)};
+    }
+    .form-control:focus,
+    .form-select:focus {
+        border-color: color-mix(in srgb, #{$primary} 55%, white);
+        box-shadow: 0 0 0 0.25rem #{rgba($primary, 0.25)};
+    }
+    .form-check-input:checked,
+    .form-check-input[type="checkbox"]:indeterminate {
+        background-color: #{$primary};
+        border-color: #{$primary};
+    }
+    .form-check-input:focus {
+        border-color: color-mix(in srgb, #{$primary} 55%, white);
+        box-shadow: 0 0 0 0.25rem #{rgba($primary, 0.25)};
+    }
+    .form-range {
+        &::-webkit-slider-thumb { background-color: #{$primary}; }
+        &::-moz-range-thumb { background-color: #{$primary}; }
+    }
+    .nav-pills { --bs-nav-pills-link-active-bg: #{$primary}; }
+    .dropdown-menu { --bs-dropdown-link-active-bg: #{$primary}; }
+    .list-group {
+        --bs-list-group-active-bg: #{$primary};
+        --bs-list-group-active-border-color: #{$primary};
+    }
+    .pagination {
+        --bs-pagination-active-bg: #{$primary};
+        --bs-pagination-active-border-color: #{$primary};
+    }
+    .progress { --bs-progress-bar-bg: #{$primary}; }
+    .accordion { --bs-accordion-btn-focus-box-shadow: 0 0 0 0.25rem #{rgba($primary, 0.25)}; }
+}
+
+@if $link != "" {
+    :root {
+        --bs-link-color: #{$link};
+        --bs-link-color-rgb: #{rgb-list($link)};
+        --bs-link-hover-color: #{color.mix(black, $link, 20%)};
+        --bs-link-hover-color-rgb: #{rgb-list(color.mix(black, $link, 20%))};
+    }
+    .btn-link {
+        --bs-btn-color: #{$link};
+        --bs-btn-hover-color: #{color.mix(black, $link, 20%)};
+        --bs-btn-active-color: #{color.mix(black, $link, 20%)};
+    }
+}

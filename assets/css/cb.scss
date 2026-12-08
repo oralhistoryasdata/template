@@ -5,8 +5,19 @@
 ---
 @charset "utf-8";
 
+{%- comment -%} the OHD fonts (_sass/_ohd-look.scss) are on unless theme.yml picks the CB base layout or a Bootswatch theme {%- endcomment -%}
+{%- assign ohd-look = true -%}
+{%- if site.data.theme.base-layout == "CB" or site.data.theme.bootswatch -%}{%- assign ohd-look = false -%}{%- endif -%}
+{%- assign base-font = site.data.theme.base-font-family | default: '' -%}
+{%- assign heading-font = site.data.theme.heading-font-family | default: '' -%}
+{%- unless ohd-look -%}
+  {%- if base-font == 'Brygada 1918' or base-font == 'Familjen Grotesk' -%}{%- assign base-font = '' -%}{%- endif -%}
+  {%- if heading-font == 'Brygada 1918' or heading-font == 'Familjen Grotesk' -%}{%- assign heading-font = '' -%}{%- endif -%}
+{%- endunless -%}
+{%- comment -%} a single font name becomes a quoted string; a list ("Georgia, serif") is passed as written {%- endcomment %}
 /* base variables pulled from theme.yml */
-$theme-base-font-family: {{ site.data.theme.base-font-family | default: '""' }};
+$theme-heading-font-family: {% if heading-font == '' %}""{% elsif heading-font contains ',' or heading-font contains "'" or heading-font contains '"' %}{{ heading-font }}{% else %}"{{ heading-font }}"{% endif %};
+$theme-base-font-family: {% if base-font == '' %}""{% elsif base-font contains ',' or base-font contains "'" or base-font contains '"' %}{{ base-font }}{% else %}"{{ base-font }}"{% endif %};
 $theme-base-font-size: {{ site.data.theme.base-font-size | default: '""' }};
 $theme-text-color: {{ site.data.theme.text-color | default: '""' }};
 $theme-link-color: {{ site.data.theme.link-color | default: '""' }};
@@ -39,6 +50,14 @@ $theme-link-color: {{ site.data.theme.link-color | default: '""' }};
 );
 {% endif %}
 
+/* Bootstrap's blue lives on in variables and components; hand them the primary and link colors */
+{%- assign primary-row = site.data.config-theme-colors | where: "color_class", "primary" | first -%}
+{%- assign primary-color = primary-row.color | strip -%}
+@use "theme-vars" with (
+  $primary: {% if primary-color != "" %}{{ primary-color }}{% else %}""{% endif %},
+  $link: {% if site.data.theme.link-color %}{{ site.data.theme.link-color }}{% else %}""{% endif %}
+);
+
 /* pull in Oral History as Data styles to override everything but Custom style changes */
 @use "ohd";
 
@@ -48,5 +67,12 @@ $theme-link-color: {{ site.data.theme.link-color | default: '""' }};
 /* subject index page and the "In this interview" list on interview pages */
 @use "subject-index";
 
+{% if ohd-look %}/* the OHD fonts (off with base-layout: CB in theme.yml) */
+@use "ohd-look" with (
+  $base-font-family: $theme-base-font-family,
+  $heading-font-family: $theme-heading-font-family,
+  $font-path: "{{ site.lib-assets | default: '/assets/lib' | relative_url }}/fonts"
+);
+{% endif %}
 /* pull in custom styles to override everything else */
 @use "custom";

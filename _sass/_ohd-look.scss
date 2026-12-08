@@ -1,0 +1,85 @@
+/*
+    The OHD fonts. Loaded by assets/css/cb.scss unless theme.yml sets `base-layout: CB` or a `bootswatch` theme.
+    base-font-family and heading-font-family in _data/theme.yml name the fonts (they are filled in with the
+    two below), and _sass/_custom.scss (loaded last) can override any rule.
+
+    Fonts (self-hosted in assets/lib/fonts, SIL Open Font License):
+      Brygada 1918     - reading text
+      Familjen Grotesk - headings, navigation, buttons and labels
+*/
+
+@use "sass:list";
+@use "sass:meta";
+
+$base-font-family: "" !default;
+$heading-font-family: "" !default;
+$font-path: "../lib/fonts" !default;
+
+/* ---------- fonts ---------- */
+@font-face {
+    font-family: "Brygada 1918";
+    src: url("#{$font-path}/brygada-1918-latin-wght-normal.woff2") format("woff2");
+    font-weight: 400 700;
+    font-style: normal;
+    font-display: swap;
+}
+@font-face {
+    font-family: "Brygada 1918";
+    src: url("#{$font-path}/brygada-1918-latin-wght-italic.woff2") format("woff2");
+    font-weight: 400 700;
+    font-style: italic;
+    font-display: swap;
+}
+@font-face {
+    font-family: "Familjen Grotesk";
+    src: url("#{$font-path}/familjen-grotesk-latin-wght-normal.woff2") format("woff2");
+    font-weight: 400 700;
+    font-style: normal;
+    font-display: swap;
+}
+
+$stack-read: "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif;
+$stack-ui: "Avenir Next", "Segoe UI", system-ui, -apple-system, "Helvetica Neue", Arial, sans-serif;
+
+/* a font named in theme.yml goes first, with the fallbacks behind it */
+$stack-read: "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif;
+$stack-ui: "Avenir Next", "Segoe UI", system-ui, -apple-system, "Helvetica Neue", Arial, sans-serif;
+
+/* a font named in theme.yml goes first, with the fallbacks behind it */
+$font-read: list.join(("Brygada 1918",), $stack-read, comma);
+$font-ui: list.join(("Familjen Grotesk",), $stack-ui, comma);
+@if $base-font-family != "" {
+    $font-read: list.join(($base-font-family,), $stack-read, comma);
+    $font-ui: list.join(($base-font-family,), $stack-ui, comma);
+}
+@if $heading-font-family != "" { $font-ui: list.join(($heading-font-family,), $stack-ui, comma); }
+
+/* ---------- font tokens ---------- */
+:root {
+    --ohd-font-read: #{meta.inspect($font-read)};
+    --ohd-font-ui: #{meta.inspect($font-ui)};
+}
+
+/* ---------- type ---------- */
+body { font-family: var(--ohd-font-read); }
+
+h1, h2, h3, h4, h5, h6,
+.h1, .h2, .h3, .h4, .h5, .h6,
+.display-1, .display-2, .display-3, .display-4, .display-5, .display-6 {
+    font-family: var(--ohd-font-ui);
+    font-weight: 700;
+}
+
+/* everything you operate or scan rather than read */
+.navbar, .nav, .btn, .dropdown-menu, .breadcrumb, .pagination, .badge, .alert,
+.form-control, .form-select, .form-label, .form-check, .input-group-text, label,
+.table, table.dataTable, .dt-container,
+.card, .card-title, .card-header, .card-footer, .modal-header, .offcanvas-header, .accordion-button,
+.list-group, .tooltip, .popover, figcaption, .figure-caption,
+.small, small, footer, #skip-to-content,
+.topic-viz, .tv-transcript, .tv-tooltip, .subject-index, .media-dock-head, .media-tab,
+#filters-search, #transcript-metadata, .timestamp, .speaker, .leaflet-container, dt {
+    font-family: var(--ohd-font-ui);
+}
+
+#contents-container .words { font-family: var(--ohd-font-read); }

@@ -19,3 +19,11 @@ E.g. "color_class" `special` will generate CSS for `.btn-special` and `.btn-outl
 
 CollectionBuilder uses `btn-primary`, `btn-outline-primary`, `btn-success`, `btn-info`, `btn-outline-secondary`, `btn-light`, and `btn-outline-light` in page layouts, so overriding those styles will have immediate effects on the colors.
 The nav elements use `bg-dark` and `text-dark` by default.
+
+## The OHD fonts
+
+Oral History as Data sites come with two fonts, set in `_data/theme.yml` under "OHD FONTS": `base-font-family` (Brygada 1918, for reading text) and `heading-font-family` (Familjen Grotesk, for headings, navigation, buttons and labels). Both are stored in `assets/lib/fonts` (about 67 KB together, SIL Open Font License), so nothing is loaded from Google or any other outside service. Colors are Bootstrap's, as set above.
+
+- To use another font, change the name (a font that is not on the reader's computer also needs `font-cdn` or a `@font-face` rule in `_sass/_custom.scss`).
+- Setting `base-layout: CB` turns the two OHD fonts off, as does choosing a `bootswatch` theme.
+- The color of the empty (untagged) lines in the home page visualization is `--viz-overview-empty` in `_sass/_ohd.scss`.

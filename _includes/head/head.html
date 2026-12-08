@@ -15,6 +15,13 @@
 <meta name="generator" content="collectionbuilder-csv" />
 
 <!-- load style sheets -->
+{%- comment -%} the OHD look's two fonts are stored with the site; fetch them early so text does not restyle after it appears {%- endcomment -%}
+{%- assign ohd-look = true -%}
+{%- if site.data.theme.base-layout == "CB" or site.data.theme.bootswatch -%}{%- assign ohd-look = false -%}{%- endif -%}
+{%- assign font-dir = site.lib-assets | default: '/assets/lib' | relative_url | append: '/fonts' %}
+{% if ohd-look %}<link rel="preload" href="{{ font-dir }}/brygada-1918-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="{{ font-dir }}/familjen-grotesk-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+{% endif -%}
 {% if site.data.theme.font-cdn %}{{ site.data.theme.font-cdn }}{%- endif -%}
 <link rel="stylesheet" href="{% if site.data.theme.bootswatch %}https://cdn.jsdelivr.net/npm/bootswatch@5.3.8/dist/{{ site.data.theme.bootswatch }}/bootstrap.min.css{% else %}{{ site.lib-assets | default: '/assets/lib' | relative_url }}/bootstrap.min.css{% endif %}" type="text/css">
 {% if page.layout == 'data' %}<link rel="stylesheet" type="text/css" href="{{ site.lib-assets | default: '/assets/lib' | relative_url }}/datatables/datatables.min.css">{%- endif -%}

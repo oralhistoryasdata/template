@@ -1,12 +1,33 @@
-{% assign nav = site.data.config-nav  %}
-{% capture nav_contents %}{%for n in nav%}{{n.stub}}{%endfor%}{% endcapture %}
-
-<p class="lead">
-    {% for n in nav %}{% unless n.dropdown_parent or n.stub == nil %}
-    {% if n.stub contains 'about.html' %}
-    <a href="{{ n.stub | relative_url }}" class="btn btn-lg btn-secondary fw-bold mt-3">Learn more</a> <br>{% else %}
-    <a class="btn btn-lg btn-secondary fw-bold mt-3" href="{{ n.stub | relative_url }}">{{ n.display_name }}</a> <br>{% endif %}{% endunless %}{% endfor %}
-    
-   
-
-  </p>
+{%- comment -%}
+  Home page actions. Visualization and Transcripts are buttons; every other page in
+  _data/config-nav.csv is a plain link beneath them, shown only when the collection's
+  metadata has what that page needs (a page with nothing to show is left out).
+{%- endcomment -%}
+{%- assign meta = site.data[site.metadata] -%}
+{%- assign has_subject = 0 -%}{%- assign has_location = 0 -%}{%- assign has_date = 0 -%}{%- assign has_latlong = 0 -%}
+{%- for i in meta -%}
+  {%- if i.subject and i.subject != '' -%}{%- assign has_subject = has_subject | plus: 1 -%}{%- endif -%}
+  {%- if i.location and i.location != '' -%}{%- assign has_location = has_location | plus: 1 -%}{%- endif -%}
+  {%- if i.date and i.date != '' -%}{%- assign has_date = has_date | plus: 1 -%}{%- endif -%}
+  {%- if i.latitude and i.latitude != '' and i.longitude and i.longitude != '' -%}{%- assign has_latlong = has_latlong | plus: 1 -%}{%- endif -%}
+{%- endfor -%}
+{%- assign has_index = site.data.subject-map | size -%}
+<p class="home-actions mb-0">
+  {%- for n in site.data.config-nav -%}{%- if n.stub contains 'visualization.html' or n.stub contains 'browse.html' %}
+  <a class="btn btn-lg btn-light fw-bold" href="{{ n.stub | relative_url }}">{{ n.display_name }}</a>
+  {%- endif -%}{%- endfor %}
+</p>
+<ul class="home-links list-unstyled d-flex flex-wrap mt-4 mb-0">
+  {%- for n in site.data.config-nav -%}
+  {%- if n.stub == nil or n.stub contains 'visualization.html' or n.stub contains 'browse.html' -%}{%- continue -%}{%- endif -%}
+  {%- assign show = true -%}
+  {%- if n.stub contains 'subject-index.html' and has_index == 0 -%}{%- assign show = false -%}{%- endif -%}
+  {%- if n.stub contains 'subjects.html' and has_subject == 0 -%}{%- assign show = false -%}{%- endif -%}
+  {%- if n.stub contains 'locations.html' and has_location == 0 -%}{%- assign show = false -%}{%- endif -%}
+  {%- if n.stub contains 'map.html' and has_latlong == 0 -%}{%- assign show = false -%}{%- endif -%}
+  {%- if n.stub contains 'timeline.html' and has_date == 0 -%}{%- assign show = false -%}{%- endif -%}
+  {%- if show %}
+  <li><a class="link-light" href="{{ n.stub | relative_url }}">{% if n.stub contains 'about.html' %}Learn more{% else %}{{ n.display_name }}{% endif %}</a></li>
+  {%- endif -%}
+  {%- endfor %}
+</ul>

@@ -434,3 +434,37 @@ body.media-dock-open {
         font-size: 0.85rem;
     }
 }
+
+:root {
+    --viz-overview-empty: #191a1d;   /* home page visualization: lines with no topic */
+}
+
+/* ---------- home page ---------- */
+.home-cover {
+    .home-mark { margin-bottom: 1rem; }
+    .home-title {
+        font-size: clamp(2rem, 1.4rem + 2.4vw, 3.1rem);
+        line-height: 1.05;
+        letter-spacing: -0.02em;
+        margin-bottom: 1rem;
+    }
+    .lead {
+        font-family: var(--ohd-font-read, inherit);
+        font-size: clamp(1.05rem, 1rem + 0.3vw, 1.2rem);
+        max-width: 36ch;
+        margin-bottom: 1.75rem;
+    }
+    .home-actions { display: flex; flex-wrap: wrap; gap: 0.75rem; }
+    .home-links {
+        font-family: var(--ohd-font-ui, inherit);
+        gap: 0.5rem 1.5rem;
+    }
+    .viz-overview { border-radius: 3px; overflow: hidden; }
+    .home-viz-note {
+        font-family: var(--ohd-font-ui, inherit);
+        font-size: 0.8rem;
+        margin-top: 0.75rem;
+        opacity: 0.75;
+    }
+    .home-org a { color: inherit; }
+}

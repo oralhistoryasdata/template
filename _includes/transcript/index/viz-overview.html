@@ -18,7 +18,8 @@
   'use strict';
   var canvas = document.getElementById('viz-overview-canvas');
   if (!canvas || !window.fetch) return;
-  var BACKGROUND = '#000';  // lines with no topic
+  // lines with no topic: --viz-overview-empty (set by the OHD look), otherwise black
+  var BACKGROUND = getComputedStyle(canvas).getPropertyValue('--viz-overview-empty').trim() || '#000';
   var GAP = 1;              // px between interviews
   var index = null;
 
