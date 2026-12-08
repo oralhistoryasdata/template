@@ -12,8 +12,9 @@
     {% if forloop.index  == 5%}
     </div>
     <div class="mt-3 text-center col-12">
-        <button class="btn btn-outline-secondary" type="button" data-bs-toggle="collapse" data-bs-target="#additionalItems" aria-expanded="false" aria-controls="additionalItems">
-            Show Additional Items ({{ children.size | minus: 4 }})
+        <button class="btn btn-outline-secondary compound-more-toggle" type="button" data-bs-toggle="collapse" data-bs-target="#additionalItems" aria-expanded="false" aria-controls="additionalItems">
+            <span class="compound-more-show">Show {{ children.size | minus: 4 }} more items</span>
+            <span class="compound-more-hide">Show fewer items</span>
         </button>
     </div>
     
