@@ -16,7 +16,7 @@ You (the model) read, nominate and file. A script checks every name against the 
 the file. **The words of a transcript are never changed**, and you never invent a name: every entry
 must be found in the text.
 
-Work from the site root. `ohd` below is `python3 .claude/skills/ohd-transcripts/ohd_transcripts.py`.
+Work from the site root. `ohd` below is `python3 .claude/skills/ohd-transcripts/ohd_transcripts.py`. Commands that write add a row to `_processing/log.csv` (unpublished); pass `--model "<your model name>"` so it records which model made the judgments.
 Do this after splitting (`ohd-split`) and after the transcripts are final, since matching is by words,
 not line numbers. If `_data/topic-index.csv` exists, ask whether to extend it or replace it
 (replacing needs `--overwrite`; ask first).

@@ -15,7 +15,7 @@ about 150 words, cut at the sentence end nearest the even position, drawn toward
 like a new thought ("And then", "So", "Anyway"). It is quick, free and repeatable, so use it unless the
 person asks for something else. Do not read the transcripts to do this.
 
-Work from the site root. `ohd` below is `python3 .claude/skills/ohd-transcripts/ohd_transcripts.py`.
+Work from the site root. `ohd` below is `python3 .claude/skills/ohd-transcripts/ohd_transcripts.py`. Commands that write add a row to `_processing/log.csv` (unpublished); pass `--model "<your model name>"` so it records which model made the judgments.
 
 ## Run it before anything built on line numbers
 

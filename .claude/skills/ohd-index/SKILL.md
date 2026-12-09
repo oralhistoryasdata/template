@@ -12,6 +12,7 @@ decide the sections; a script writes the file. This is the same job the browser 
 
 Work from the root of the site (the folder holding `_config.yml` and `_data/`). The helper script is
 `.claude/skills/ohd-transcripts/ohd_transcripts.py` (below: `ohd`). It needs Python 3 only.
+Commands that write add a row to `_processing/log.csv` (unpublished); pass `--model "<your model name>"` so it records which model made the judgments.
 
 ## What it writes
 

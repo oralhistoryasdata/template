@@ -21,7 +21,7 @@ Two rules hold throughout:
 The helper script is `.claude/skills/ohd-transcripts/ohd_transcripts.py` (below: `ohd`). It
 needs Python 3; the `rows` step also needs Node.js, and PDFs need `pdftotext`. If one is
 missing, say so plainly and point them to the browser tool in `tools/transcript-prep/`, which
-needs neither.
+needs neither. Commands that write add a row to `_processing/log.csv` (unpublished); pass `--model "<your model name>"` so it records which model made the judgments.
 
 ## What the site expects
 

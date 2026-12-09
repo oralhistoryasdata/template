@@ -94,6 +94,12 @@ the next. Keep going only as far as the person wants.
 - **Use git as the safety net.** If the site is under git, suggest committing between steps so any step can be
   compared or undone; otherwise suggest copying `_data/` first. Do not commit unless asked.
 - **Resume, don't restart.** If they come back later, run step 0 again and pick up at the first unfinished step.
+  `rake ohd:status` shows what each layer has so far.
+- **Keep the record.** Pass `--model "<your model name>"` to every `ohd` command that writes (filters, apply,
+  index, split, topicindex write) so `_processing/log.csv` says which model made the judgments; use
+  `--by "by hand"` when the person wrote it themselves. At hand-over, offer to fill in the "How this was made"
+  notes in `_data/theme.yml` (`themes-made-with`, `transcript-index-made-with`, `topic-index-made-with`) with
+  an honest one-line account; they decide the wording, and blank is allowed.
 
 ## Renamed terms
 

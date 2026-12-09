@@ -13,6 +13,11 @@
     ohd_transcripts.py topicindex write PLAN.json   write _data/topic-index.csv
     ohd_transcripts.py validate                     check every transcript against filters.csv
 
+The commands that write Themes, tags, indexes, splits or the topic index also add a row to
+_processing/log.csv (the same record Transcript Prep keeps; Jekyll does not publish it).
+Pass --model "<model name>" so the record says which model made the judgments, and
+--by "<who>" when it was not Claude Code (e.g. --by "by hand" for themes a person wrote).
+
 Run from the root of an Oral History as Data site. Words are never edited by `apply`:
 it changes only the tags column. A "terms" column (topic index), if present, is kept.
 """
@@ -27,6 +32,7 @@ import shutil
 import subprocess
 import sys
 import zipfile
+from datetime import datetime, timezone
 from xml.etree import ElementTree
 
 SITE = os.getcwd()
@@ -35,6 +41,9 @@ FILTERS = os.path.join(SITE, "_data", "filters.csv")
 INDEXES = os.path.join(SITE, "_data", "indexes")
 CLI = os.path.join(SITE, "tools", "transcript-prep", "cli.js")
 HEADER = ["speaker", "words", "tags", "timestamp"]
+PROCESSING_LOG = os.path.join(SITE, "_processing", "log.csv")
+# the columns of the log Transcript Prep exports (tools/transcript-prep/js/app.js), so the two records read alike
+LOG_HEADER = ["started", "job", "step", "service", "model", "interviews_read", "requests", "seconds", "outcome"]
 W = "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}"
 
 
@@ -200,6 +209,20 @@ def command_number(args):
         print("[%d] %s%s" % (index, speaker + ": " if speaker else "", words))
 
 
+def log_job(args, job, step, interviews, outcome, service=None):
+    """Append one row to _processing/log.csv: what was written, by whom, with which model."""
+    by = (getattr(args, "by", None) or "").strip()
+    row = [datetime.now(timezone.utc).isoformat(timespec="seconds"), job, step,
+           by or service or "Claude Code", getattr(args, "model", None) or "", interviews, "", "", outcome]
+    os.makedirs(os.path.dirname(PROCESSING_LOG), exist_ok=True)
+    new = not os.path.exists(PROCESSING_LOG)
+    with open(PROCESSING_LOG, "a", newline="", encoding="utf-8") as handle:
+        writer = csv.writer(handle, lineterminator="\n")
+        if new:
+            writer.writerow(LOG_HEADER)
+        writer.writerow(row)
+
+
 def read_filters():
     if not os.path.exists(FILTERS):
         return []
@@ -232,6 +255,7 @@ def command_apply(args):
         row["tags"] = ";".join(tag for tag in topics if slug(tag) in sets[index])
     write_rows(args.id, rows)
     tagged = sum(1 for row in rows if row["tags"])
+    log_job(args, "Tagging lines", 4, 1, "%s: %d of %d lines tagged" % (args.id, tagged, len(rows)))
     print(json.dumps({"transcript": args.id, "lines": len(rows), "lines_tagged": tagged, "ranges_skipped": skipped}, indent=1))
 
 
@@ -254,6 +278,7 @@ def command_filters(args):
         writer.writerow(["tag", "description"])
         for topic in topics:
             writer.writerow([str(topic["tag"]).strip(), str(topic.get("description", "")).strip()])
+    log_job(args, "Themes (filters.csv)", 3, "", "wrote %d themes" % len(topics))
     print("Wrote %d topics to _data/filters.csv" % len(topics))
 
 
@@ -288,6 +313,7 @@ def command_index(args):
         for start in sorted(kept):
             writer.writerow([time_at(rows, start), kept[start][0], kept[start][1], start])
     timed = any((row.get("timestamp") or "").strip() for row in rows)
+    log_job(args, "Transcript Index", 4, 1, "%s: %d sections" % (args.id, len(kept)))
     print(json.dumps({"index": path, "sections": len(kept), "sections_skipped": skipped, "has_times": timed}, indent=1))
 
 
@@ -537,6 +563,12 @@ def command_split(args):
         elif plan:
             entry["preview"] = [{"line": i, "pieces_words": [count_words(t) for t in piece_texts(rows[i]["words"], sentences_of(rows[i]["words"]), plan[i])]} for i in plan]
         report.append(entry)
+    done = [e for e in report if e.get("lines_after")]
+    if done:
+        by_model = any("model" in e["by"] for e in done)
+        log_job(args, "Splitting long paragraphs", 2, len(done),
+                "%d paragraphs split" % sum(e["split"] for e in done),
+                service="Claude Code" if by_model else "rules")
     print(json.dumps({"dry_run": bool(args.dry_run), "limit_words": options["trigger"], "interviews": report}, indent=1))
 
 
@@ -687,12 +719,17 @@ def command_topicindex(args):
             records.append([squeeze(category.get("domain")), tag, group, " ; ".join(texts)])
     with open(TOPIC_INDEX, "w", newline="", encoding="utf-8") as handle:
         csv.writer(handle, lineterminator="\n").writerows(records)
+    log_job(args, "Topic Index", 5, len(corpus),
+            "%d subjects under %d headings" % (sum(1 for r in report if "passages" in r), len(records) - 1))
     print(json.dumps({"written": os.path.relpath(TOPIC_INDEX, SITE), "terms": sum(1 for r in report if "passages" in r), "report": report}, indent=1, ensure_ascii=False))
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     commands = parser.add_subparsers(dest="command", required=True)
+    record = argparse.ArgumentParser(add_help=False)
+    record.add_argument("--model", help="the model that made the judgments, for _processing/log.csv")
+    record.add_argument("--by", help='who or what did the work, if not Claude Code (e.g. "by hand")')
     extract_parser = commands.add_parser("extract")
     extract_parser.add_argument("file")
     rows_parser = commands.add_parser("rows")
@@ -704,18 +741,18 @@ def main():
     rows_parser.add_argument("--overwrite", action="store_true")
     number_parser = commands.add_parser("number")
     number_parser.add_argument("id")
-    apply_parser = commands.add_parser("apply")
+    apply_parser = commands.add_parser("apply", parents=[record])
     apply_parser.add_argument("id")
     apply_parser.add_argument("ranges")
     apply_parser.add_argument("--keep", action="store_true", help="keep tags already on the lines")
-    filters_parser = commands.add_parser("filters")
+    filters_parser = commands.add_parser("filters", parents=[record])
     filters_parser.add_argument("topics")
     filters_parser.add_argument("--overwrite", action="store_true")
-    index_parser = commands.add_parser("index")
+    index_parser = commands.add_parser("index", parents=[record])
     index_parser.add_argument("id")
     index_parser.add_argument("sections")
     index_parser.add_argument("--overwrite", action="store_true")
-    split_parser = commands.add_parser("split")
+    split_parser = commands.add_parser("split", parents=[record])
     split_parser.add_argument("id", nargs="?")
     split_parser.add_argument("--all", action="store_true")
     split_parser.add_argument("--words", type=int, default=230, help="paragraphs longer than this are cut (default 230)")
@@ -724,7 +761,7 @@ def main():
     sentences_parser = commands.add_parser("sentences")
     sentences_parser.add_argument("id")
     sentences_parser.add_argument("line", type=int)
-    topic_parser = commands.add_parser("topicindex")
+    topic_parser = commands.add_parser("topicindex", parents=[record])
     topic_parser.add_argument("action", choices=["check", "write"])
     topic_parser.add_argument("file")
     topic_parser.add_argument("--overwrite", action="store_true")
