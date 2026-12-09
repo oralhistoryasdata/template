@@ -39,8 +39,9 @@ end
 ###############################################################################
 # TASK: serve
 #
-# Work on layouts, styles and scripts without rebuilding the search index: it lives
-# in _site/pagefind, which Jekyll leaves alone, so edits show up on refresh.
+# Builds the site and search index first if they are missing, then serves. While it runs,
+# _plugins/search_index_on_serve.rb brings the search index up to date after each rebuild
+# (skipping itself when nothing search reads has changed), so `jekyll serve` does the same.
 ###############################################################################
 
 desc 'Serve the site; builds the site and search index first only if they are missing'

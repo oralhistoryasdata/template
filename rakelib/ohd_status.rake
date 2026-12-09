@@ -116,12 +116,13 @@ module OhdStatus
     if theme['topic-index'] == false
       line(:off, 'Topic Index', 'turned off (topic-index: false in theme.yml)')
     elsif topics.empty?
-      line(:off, 'Topic Index', "no #{topic_file}")
-      hint 'Headings and the names filed under them, by hand or with the ohd-topic-index skill / Transcript Prep'
+      line(:none, 'Topic Index', 'not used (an optional extra; search already finds any name)')
+      hint "To add one: #{topic_file}, by hand or with the ohd-topic-index skill / Transcript Prep step 5"
     else
       terms = topics.sum { |r| r['terms'].to_s.split(';').count { |t| !t.strip.empty? } }
       with_terms = transcripts.count { |_, rows| (rows || []).first&.key?('terms') }
-      detail = "#{plural(topics.size, 'heading')}, #{plural(terms, 'subject')}"
+      notes = topics.sum { |r| r['terms'].to_s.split(';').count { |t| t.include?(':') } }
+      detail = "#{plural(topics.size, 'heading')}, #{plural(terms, 'subject')} (#{notes} with reader-facing notes)"
       detail += "; #{with_terms} of #{count} transcripts carry a terms column" if with_terms.positive?
       line(:on, 'Topic Index', detail)
       made_with(theme, 'topic-index-made-with')

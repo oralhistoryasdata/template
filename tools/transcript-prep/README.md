@@ -8,7 +8,7 @@ A small tool for getting interviews into an Oral History as Data (OHD) site:
    10-20 of them.
 3. **Tag** each interview with those topics, line by line.
 
-4. Optionally, build a **topic index**: the places, organizations, events, objects and ways
+4. Optionally (most collections can skip it), build a **topic index**: the places, organizations, events, objects and ways
    of doing things that are particular to this collection, under headings named for it.
 5. **Export** the files.
 
@@ -98,7 +98,10 @@ If a service cannot be reached from the page opened by double-click, start the t
 
 ## Themes and the Topic Index
 
-They are two different finding aids, and a site can have either or both.
+They are two different finding aids, and a site can have either or both. Most collections need
+only Themes: with the Index tab and the site's passage search (which finds any name), readers
+have their ways in. The Topic Index is an optional extra, and the step that leans most on the
+model and takes the most checking.
 
 - **Topics** (steps 2 to 4, `filters.csv`) are up to 20 broad subjects, shown on the site as **Themes**. Each has a color, and they
   drive the theme bar on interview pages and the Themes page.
@@ -124,7 +127,10 @@ like this:
 4. **The model files what is left.** It proposes five to nine headings named for this
    collection, then files the nominated things under them, a lot at a time, and may leave
    more out (as everyday, not particular to the collection, a private person, or too vague).
-   It refers to things by number and never retypes a name.
+   It refers to things by number and never retypes a name. By default an entry is only its
+   name and the other names it goes by. Tick "Also write a one-sentence note on each subject"
+   to have the model add a note readers see on the Topic Index page; each note is a claim
+   about the interviews, so check them before publishing. You can also write notes yourself.
 5. **You review the list.** Each subject shows how many lines it finds, and the count opens
    them. "Left out" lists everything that was nominated and did not make it, with the reason
    and an "Add" button.

@@ -52,6 +52,10 @@
 </div>
 {%- else -%}
 <div class="alert alert-warning">
+  {%- if site.data.theme.topic-index == false %}
+  The Topic Index is turned off for this collection.
+  {%- else %}
   This collection has no topic index yet. Add <code>_data/topic-index.csv</code>, written by hand or drafted with Transcript Prep (<code>tools/transcript-prep/</code>) or the <code>ohd-topic-index</code> skill, and rebuild the site.
+  {%- endif %}
 </div>
 {%- endif -%}

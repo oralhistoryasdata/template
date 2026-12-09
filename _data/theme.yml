@@ -56,10 +56,12 @@ themes-output: assets/data/themes ## where the Themes index and per-theme JSON f
 # gathered under it, and links to every passage. It is built from _data/topic-index.csv (write it by hand, or draft it
 # with tools/transcript-prep or the ohd-topic-index skill) by _plugins/topic_index.rb. Without that file these options
 # do nothing and the page is left out of the nav.
-topic-index: true ## true/false --> false takes the Topic Index out of the nav and interview pages stop linking to it (the drawer below can stay)
-topic-drawer: true ## true/false --> determines if interview pages offer "In this interview", a list of the subjects mentioned there that the reader calls up
+topic-index: false ## true/false --> false takes the Topic Index out of the nav and interview pages stop linking to it (the drawer below can stay)
+topic-drawer: false ## true/false --> determines if interview pages offer "In this interview", a list of the subjects mentioned there that the reader calls up
 topic-index-context-words: 25 ## how many words are shown on either side of a subject in each passage on the Topic Index page
-topic-index-related: 6 ## how many "see also" subjects to list for each subject (0 for none)
+topic-index-related: 4 ## how many "see also" subjects to list for each subject (0 for none)
+# CREDIT: This feature was developed out of the work of Andrew Weymouth at the University of Idaho. 
+
 
 ### JSON downloads ###
 # If you turn the below option `json-generation` to true, you'll need to run the rake command `generate_json` -- that command will generate the json files for your collection.

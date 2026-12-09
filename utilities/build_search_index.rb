@@ -49,6 +49,9 @@ TRANSCRIPTS = '_data/transcripts'
 # the metadata CSV is the one named by `metadata:` in _config.yml (as in CollectionBuilder)
 METADATA = "_data/#{YAML.safe_load(File.read('_config.yml'), aliases: true)['metadata']}.csv"
 TOP_TERMS = 100
+# `topic-index: false` in _data/theme.yml turns the Topic Index off everywhere, this term filter included
+THEME = File.exist?('_data/theme.yml') ? (YAML.safe_load(File.read('_data/theme.yml'), aliases: true) || {}) : {}
+TOPIC_INDEX_ON = THEME['topic-index'] != false && THEME['subject-index'] != false
 SPOTS = 20
 MIN_WORDS = 5 # "Yes." / "Uh-huh." make poor search results
 STARTED = Process.clock_gettime(Process::CLOCK_MONOTONIC)
@@ -86,8 +89,11 @@ def esc(value)
 end
 
 # ---- term filter: "<objectid>:<row>" => [term labels], for the most-used terms ----
+class TopicIndexOff < StandardError; end
 terms_at = Hash.new { |h, k| h[k] = [] }
 begin
+  raise TopicIndexOff unless TOPIC_INDEX_ON
+
   html = File.read(File.join(SITE, 'topic-index.html'), encoding: 'utf-8')
   data = JSON.parse(html[%r{<script type="application/json" id="ti-data">(.*?)</script>}m, 1])
   all = data.flat_map { |cat| cat['terms'].map { |t| t.merge('slug' => cat['slug']) } }
@@ -104,6 +110,8 @@ begin
     end
   end
   puts "Term filter: #{top.size} terms on #{terms_at.size} passages"
+rescue TopicIndexOff
+  puts 'Term filter: off (topic-index: false in _data/theme.yml)'
 rescue StandardError => e
   terms_at.clear
   warn "No term filter (#{e.message.lines.first.to_s.strip}). Run `jekyll build` first to add it."
@@ -116,6 +124,7 @@ digest = Digest::SHA1.new
 digest << File.binread(__FILE__) << File.binread(METADATA)
 transcripts.each { |f| digest << File.binread(File.join(TRANSCRIPTS, f)) }
 digest << JSON.generate(terms_at.map { |k, v| [k, v.sort] }.sort)
+digest << OUT # the hash is kept per output folder, so a build elsewhere (--out) never marks this one up to date
 digest = digest.hexdigest
 if !ARGS['force'] && File.exist?(File.join(OUT, 'pagefind.js')) && File.exist?(HASH_FILE) && File.read(HASH_FILE) == digest
   puts "Search index is up to date (#{OUT}). Use --force to rebuild."

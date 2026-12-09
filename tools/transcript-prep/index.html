@@ -25,7 +25,7 @@
       <button type="button" data-step="2"><b>2</b> Find topics</button>
       <button type="button" data-step="3"><b>3</b> Review topics</button>
       <button type="button" data-step="4"><b>4</b> Tag</button>
-      <button type="button" data-step="5"><b>5</b> Subjects</button>
+      <button type="button" data-step="5"><b>5</b> Topic index <small>(optional)</small></button>
       <button type="button" data-step="6"><b>6</b> Export</button>
     </nav>
     <div class="run-bar" id="run-bar" hidden>
@@ -170,14 +170,15 @@
       </div>
       <div id="tagged-list"></div>
       <div class="next-row">
-        <button type="button" data-go="6">Skip to export</button>
-        <button type="button" class="primary" data-go="5">Next: topic index</button>
+        <button type="button" data-go="5">Optional: a topic index</button>
+        <button type="button" class="primary" data-go="6">Next: export</button>
       </div>
     </section>
 
     <!-- 5 -->
     <section id="step-5" class="step" hidden>
-      <h2>Topic index</h2>
+      <h2>Topic index <small>(optional extra)</small></h2>
+      <p class="hint"><b>Most collections do not need this step.</b> Themes, the Index tab and the site's passage search already let readers find their way in, and search finds any name. A topic index adds a browsable list of the names particular to the collection, and it is the step that leans most on the model and takes the most checking. Skip to <button type="button" class="link" data-go="6">Export</button> if you are not sure.</p>
       <p>Topics are a few broad themes, the same in many collections. A topic index is the other kind of finding aid: the places, organizations, events, objects and ways of doing things that belong to this collection and no other. It is a portrait of the time and place the speakers describe, not a list of everything they mention. On the site it becomes the Topic Index page and the "In this interview" list on each interview page. This step is optional.</p>
       <div class="panel">
         <h3>1. A portrait of the collection</h3>
@@ -192,6 +193,8 @@
         <label class="inline">Other things from each interview, at most
           <select id="subject-limit"><option value="10">10</option><option value="15">15</option><option value="20">20</option><option value="30">30</option></select>
         </label>
+        <label class="check"><input type="checkbox" id="subject-notes"> Also write a one-sentence note on each subject, shown to readers on the Topic Index page</label>
+        <p class="hint">Off by default. A note is the model's summary of what the speakers say about a subject: a claim about the interviews that someone should check before it is published. Without notes an entry is its name and the other names it goes by, and you can write a note yourself in the review below.</p>
         <p class="hint" id="subject-estimate"></p>
         <div class="next-row">
           <label class="quiet-file">Start from an existing topic-index.csv <input type="file" id="subject-file" accept=".csv"></label>

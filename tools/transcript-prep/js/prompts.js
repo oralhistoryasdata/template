@@ -390,7 +390,8 @@
   var SORT = {
     system: PURPOSE,
     // categories: "1. Name: what belongs"; items: "12. name [kind], 3 interviews. Speakers say: ..."; existing: "category number: label; label"
-    user: function (portrait, categories, items, existing) {
+    // notes: true to ask for a one-sentence note on each entry (shown to readers); otherwise the note is left empty
+    user: function (portrait, categories, items, existing, notes) {
       return portraitBlock(portrait).concat([
         'Below are numbered things nominated for the topic index, and the categories of the index. Make index entries from them.',
         '',
@@ -398,7 +399,9 @@
         '- category: the number of the category it belongs in.',
         '- label: the heading a reader would look for. Usually the name of one of the things, written as it is given.',
         '- items: the numbers of the things it covers. Put together different names for the same thing (spellings, short and full forms, nicknames). Put a narrower thing under a broader entry only when a reader would look for them together and the narrower one is not worth an entry of its own.',
-        '- note: one sentence, at most 25 words, on what the speakers say about it, drawn from the lines after "Speakers say". Not a dictionary definition, and nothing from your own knowledge. An empty string if they say nothing particular.',
+        notes
+          ? '- note: one sentence, at most 25 words, on what the speakers say about it, drawn from the lines after "Speakers say". Not a dictionary definition, and nothing from your own knowledge. An empty string if they say nothing particular.'
+          : '- note: always an empty string.',
         '',
         'Every number belongs either in exactly one entry or in "left_out". Leave a thing out, with a reason, when it is:',
         '- "everyday": found in any household or any life, with nothing particular said about it here;',

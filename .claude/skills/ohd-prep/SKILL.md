@@ -17,7 +17,7 @@ at each point that is theirs. Work from the site root (the folder with `_config.
 | 3 Themes | `_data/filters.csv` | `ohd-transcripts` | steps 2 and 3 |
 | 4 Tag lines | `tags` column | `ohd-transcripts` (small collections) | step 4, parallel and consistent (large collections) |
 | 5 Transcript Index | `_data/indexes/ID.csv` | `ohd-index` | optional, in step 4 |
-| 6 Topic Index | `_data/topic-index.csv` | `ohd-topic-index` | step 5 |
+| 6 Topic Index (optional extra; skip by default) | `_data/topic-index.csv` | `ohd-topic-index` | step 5 |
 | 7 Metadata, check, build | rows in the metadata CSV | this skill | export, then this skill |
 
 The order matters: **split before anything that uses line numbers** (tags, indexes), settle the Themes
@@ -75,9 +75,12 @@ the next. Keep going only as far as the person wants.
    is nearly empty or dominant.
 5. **Transcript Index (optional; the Index tab on the site).** Sections that follow the conversation, each with a title, description and a
    link to its starting line. Skills: `ohd-index`. Browser: optional in step 4. Offer to skip it.
-6. **Topic Index (optional).** The places, organizations, events and ways of doing things particular to the
-   collection. Skills: `ohd-topic-index` (it begins with a portrait of the collection). Browser: step 5. Do it
-   last and offer to skip it; a Themes-only site is complete without it.
+6. **Topic Index (optional extra; not part of the default walk-through).** A browsable list of the places,
+   organizations, events and ways of doing things particular to the collection. Do not run it by default:
+   after step 5, say in one sentence that it exists and that passage search already finds any name, and go
+   on to step 7 unless they want it. It is the step that leans most on the model and takes the most
+   checking. If they do: skills `ohd-topic-index` (entries are names only unless they ask for notes);
+   browser step 5.
 7. **Metadata and hand over.** Each interview needs a row in the metadata CSV: `objectid`, `title`,
    `display_template: transcript`, and `object_location` if there is audio or video; follow the columns already
    in that file and offer to add the rows (show them first). Then run `ohd validate`, `bundle exec jekyll build`

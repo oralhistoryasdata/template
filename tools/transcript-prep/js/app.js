@@ -27,6 +27,7 @@
     target: 14,
     splitWords: 230,    // a paragraph longer than this many words may be split (js/split.js)
     wantIndex: false,   // also write _data/indexes/<objectid>.csv
+    wantNotes: false,   // topic index: ask the model for a one-sentence note on each subject (shown to readers)
     subjects: [],       // the topic index: [{ tag, domain, terms: [{ label, includes, excludes, definition, group, sources }] }]
     portrait: '',       // a paragraph on what the collection is; steers the topic index
     portraitBy: '',     // 'model' or 'person'
@@ -531,7 +532,7 @@
   // while a job runs, the things it is reading must not change under it
   function setBusy(on) {
     busy = on;
-    ['discover', 'tag-all', 'project-open', 'files', 'filters-file', 'ai-load', 'want-index', 'subject-find', 'subject-regroup', 'subject-reread', 'subject-file', 'subject-add', 'subject-limit', 'portrait', 'portrait-draft', 'split-rules', 'split-ai', 'split-words'].forEach(function (id) { $(id).disabled = on; });
+    ['discover', 'tag-all', 'project-open', 'files', 'filters-file', 'ai-load', 'want-index', 'subject-find', 'subject-regroup', 'subject-reread', 'subject-file', 'subject-add', 'subject-limit', 'subject-notes', 'portrait', 'portrait-draft', 'split-rules', 'split-ai', 'split-words'].forEach(function (id) { $(id).disabled = on; });
     ['file-list', 'topic-list', 'tagged-list', 'ai-panel', 'subject-list', 'subject-left', 'split-review'].forEach(function (id) { $(id).inert = on; $(id).classList.toggle('held', on); });
     $('topic-add').disabled = on || state.topics.length >= MAX_TOPICS;
     markSteps();
@@ -1420,7 +1421,7 @@
           }).join('\n');
           return ask(run, {
             system: OHDPrompts.sort.system,
-            user: OHDPrompts.sort.user(state.portrait, listing, lot.map(thingLine).join('\n'), existing),
+            user: OHDPrompts.sort.user(state.portrait, listing, lot.map(thingLine).join('\n'), existing, state.wantNotes),
             schema: OHDPrompts.sort.schema,
             name: 'subject_sort'
           });
@@ -1428,6 +1429,8 @@
           run.tick();
           var byName = {};
           lot.forEach(function (item) { byName[item.name] = item; });
+          // without notes asked for, drop any the model wrote anyway: a subject is then its names only
+          if (!state.wantNotes && answer && Array.isArray(answer.entries)) answer.entries.forEach(function (entry) { entry.note = ''; });
           OHDConcepts.fileLot(answer, lot, categories, subjects, PLACES).forEach(function (decision) {
             decisions.push(record(byName[decision.name], decision));
           });
@@ -1692,6 +1695,7 @@
     var unread = files.filter(function (file) { return !file.nominated; }).length;
     if (document.activeElement !== $('portrait')) $('portrait').value = state.portrait;
     $('subject-limit').value = String(state.limit);
+    $('subject-notes').checked = state.wantNotes;
     $('portrait-note').textContent = state.portrait ? (state.portraitBy === 'model' ? 'Drafted by the AI model from the interview summaries. Change anything that is wrong or missing.' : '') :
       summaryListing() ? 'Empty. "Draft a portrait" writes one from the interview summaries; if you leave it empty, one is drafted when you make the index.' :
       'Empty, and there are no interview summaries to draft one from (step 2 writes them). You can write it yourself: a few sentences on where, when and who.';
@@ -1896,7 +1900,7 @@
   /* ---------- keeping work: in this browser, and as a project file ---------- */
 
   function projectData() {
-    return { app: 'ohd-transcript-prep', version: 3, step: state.step, topics: state.topics, target: state.target, wantIndex: state.wantIndex, splitWords: state.splitWords, subjects: state.subjects, portrait: state.portrait, portraitBy: state.portraitBy, limit: state.limit, headings: state.headings, decisions: state.decisions, log: state.log, files: state.files.filter(ready) };
+    return { app: 'ohd-transcript-prep', version: 3, step: state.step, topics: state.topics, target: state.target, wantIndex: state.wantIndex, wantNotes: state.wantNotes, splitWords: state.splitWords, subjects: state.subjects, portrait: state.portrait, portraitBy: state.portraitBy, limit: state.limit, headings: state.headings, decisions: state.decisions, log: state.log, files: state.files.filter(ready) };
   }
 
   function hasWork(project) {
@@ -1907,6 +1911,7 @@
     state.topics = project.topics || [];
     state.target = project.target || state.target;
     state.wantIndex = !!project.wantIndex;
+    state.wantNotes = !!project.wantNotes;
     state.splitWords = project.splitWords > 0 ? project.splitWords : 230;
     proposals = null;
     state.subjects = Array.isArray(project.subjects) ? project.subjects : [];
@@ -2151,6 +2156,7 @@
       findSubjects(true);
     });
     $('subject-limit').addEventListener('change', function (event) { state.limit = parseInt(event.target.value, 10) || 20; });
+    $('subject-notes').addEventListener('change', function (event) { state.wantNotes = event.target.checked; });
     $('portrait').addEventListener('change', function (event) { setPortrait(event.target.value, 'person'); renderSubjects(); });
     $('portrait-draft').addEventListener('click', draftPortrait);
     $('subject-left').addEventListener('toggle', renderLeftOut);

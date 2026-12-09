@@ -16,7 +16,8 @@
 #      page can list everything without JavaScript, and site.data.topic_index_interviews
 #      (objectid => number of subjects) so an interview page knows whether to offer its list.
 #
-# With no _data/topic-index.csv the plugin does nothing and the pages show nothing.
+# With no _data/topic-index.csv, or with topic-index: false in _data/theme.yml, the plugin does nothing
+# and the pages show nothing (the search page's Topic Index band and filter go too).
 # tools/transcript-prep/ builds the CSV and the transcripts' terms column; the matching
 # rules below are mirrored in its js/concepts.js.
 #
@@ -117,6 +118,10 @@ module TopicIndex
       theme = site.data['theme'].is_a?(Hash) ? site.data['theme'] : {}
       @cfg = DEFAULTS.merge(theme.select { |key, value| DEFAULTS.key?(key) && !value.nil? })
       @context = @cfg['topic-index-context-words'].to_i
+
+      # turned off in theme.yml: build nothing, so the page, the "In this interview" list and the
+      # search page's Topic Index band and filter all go (site.data.topic_index stays unset)
+      return if theme['topic-index'] == false
 
       rows = site.data[@cfg['topic-index-data']]
       # no topic index in this collection: nothing to build, and nothing to warn about

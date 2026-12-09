@@ -12,6 +12,15 @@ car" are in every collection; the Themes and site search cover them). It is a di
 `_data/filters.csv` (the Themes). The browser tool `tools/transcript-prep/` does the same job with an
 API key; this skill lets a person with a Claude subscription do it here.
 
+**It is an optional extra.** Most collections need only Themes, the Index tab and the site's passage
+search (which finds any name). If the person has not asked for a topic index by name, say so in a sentence
+before starting and let them choose; skipping it is a complete site.
+
+**No reader-facing notes unless asked.** By default an entry is its name and the other names it goes by,
+with no `definition`. Ask once: "Should each entry also carry a one-sentence note readers see on the Topic
+Index page? It is a summary of what the speakers say, so it needs checking before it is published." Write
+`definition`s only if they say yes, or if they write the notes themselves.
+
 You (the model) read, nominate and file. A script checks every name against the transcripts and writes
 the file. **The words of a transcript are never changed**, and you never invent a name: every entry
 must be found in the text.
@@ -79,8 +88,8 @@ Then file the kept names under the headings. You may leave more out (everyday, n
 collection, a private person, too vague), and may fold names that mean one thing into one entry:
 `label` is the name shown, `includes` the other names that also find it (variant spellings, a short
 form), and `excludes` a phrase that should not count (`"British"` with `excludes: ["British Columbia"]`).
-`definition` is the `says` sentence (merge them if several interviews mention it). Use the names exactly
-as `check` returned them.
+Only if the person asked for notes: `definition` is the `says` sentence (merge them if several interviews
+mention it); otherwise leave `definition` out. Use the names exactly as `check` returned them.
 
 Show the person the result as a table: heading, entries, counts. Ask what to move, merge, drop or add
 (they may add names by hand; the script confirms each is found). Keep a short list of what was left out
@@ -89,9 +98,11 @@ and why: write it to `_processing/subject-decisions.csv` (`name,decision,reason`
 ## 5. Write it
 
 ```
-{"categories": [{"tag": "Places", "terms": [{"label": "Bellingham Bay", "definition": "A half mile from the cottage where he walks."}]},
-                {"tag": "Backing up and keeping files", "terms": [{"label": "Carbonite", "includes": ["Mozy"], "definition": "..."}]}]}
+{"categories": [{"tag": "Places", "terms": [{"label": "Bellingham Bay"}]},
+                {"tag": "Backing up and keeping files", "terms": [{"label": "Carbonite", "includes": ["Mozy"]}]}]}
 ```
+
+(With notes: add `"definition": "A half mile from the cottage where he walks."` to an entry.)
 
 ```
 ohd topicindex write plan.json            # add --overwrite only if they agreed to replace the file
