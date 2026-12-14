@@ -4,8 +4,7 @@
 #
 # The search index (_site/pagefind) is built apart from the site, by utilities/build_search_index.rb
 # (`rake search_index`). During `jekyll serve` / `rake serve` this runs that script after every
-# rebuild, so turning the Topic Index on or off, editing transcripts, tags or topic-index.csv shows
-# up on the Search page without a separate step. The script skips itself when nothing it reads has
+# rebuild, so editing transcripts, tags or metadata shows up on the Search page without a separate step. The script skips itself when nothing it reads has
 # changed (about a second); a real rebuild of the index takes 10-20 seconds.
 #
 # Only while serving: `jekyll build`, `rake deploy` and the GitHub Actions workflow build the index

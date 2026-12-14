@@ -2,7 +2,7 @@
 # TASK: deploy
 #
 # shortcut to deploy jekyll site using the production environment.
-# Builds the site, then the passage search index (which reads the built topic index).
+# Builds the site, then the passage search index.
 ###############################################################################
 
 desc 'Build site with production env, then the search index'
@@ -18,19 +18,18 @@ end
 # utilities/build_search_index.rb stages one small HTML file per passage and runs the
 # pagefind binary that ships in the jekyll-pagefind gem (see the Gemfile). Jekyll never
 # copies or deletes that folder (keep_files in _config.yml), so this is a separate step
-# from the site build: run it only when transcript text, tags, terms or the topic
-# index change. It skips itself when nothing it reads has changed.
+# from the site build: run it only when transcript text, tags or metadata change.
+# It skips itself when nothing it reads has changed.
 #
 #   rake search_index            # build if anything changed
 #   rake search_index FORCE=1    # rebuild regardless
 #
-# It reads the topic index from a built _site (for the "Topic Index" filter),
-# so a site build is run first if _site is missing.
+# A site build is run first if _site is missing (`rake serve` then serves it as is).
 ###############################################################################
 
 desc 'Build the passage search index (Pagefind) into _site/pagefind'
 task :search_index do
-  system('bundle', 'exec', 'jekyll', 'build') unless File.exist?('_site/topic-index.html')
+  system('bundle', 'exec', 'jekyll', 'build') unless File.exist?('_site/index.html')
   cmd = ['ruby', 'utilities/build_search_index.rb']
   cmd << '--force' if ENV['FORCE']
   system(*cmd) || abort('search index failed')

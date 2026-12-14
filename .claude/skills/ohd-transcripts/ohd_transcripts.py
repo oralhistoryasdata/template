@@ -9,17 +9,15 @@
     ohd_transcripts.py index ID SECTIONS.json       write _data/indexes/ID.csv (the Index tab)
     ohd_transcripts.py split ID|--all [--words N]   cut paragraphs over N words (230) between sentences, by rule
     ohd_transcripts.py sentences ID LINE            one paragraph as numbered sentences (for choosing cuts yourself)
-    ohd_transcripts.py topicindex check NOMS.json   check nominated names against the transcripts
-    ohd_transcripts.py topicindex write PLAN.json   write _data/topic-index.csv
     ohd_transcripts.py validate                     check every transcript against filters.csv
 
-The commands that write Themes, tags, indexes, splits or the topic index also add a row to
+The commands that write Themes, tags, indexes or splits also add a row to
 _processing/log.csv (the same record Transcript Prep keeps; Jekyll does not publish it).
 Pass --model "<model name>" so the record says which model made the judgments, and
 --by "<who>" when it was not Claude Code (e.g. --by "by hand" for themes a person wrote).
 
 Run from the root of an Oral History as Data site. Words are never edited by `apply`:
-it changes only the tags column. A "terms" column (topic index), if present, is kept.
+it changes only the tags column.
 """
 
 import argparse
@@ -151,8 +149,7 @@ def read_rows(objectid):
 def write_rows(objectid, rows):
     os.makedirs(TRANSCRIPTS, exist_ok=True)
     with open(transcript_path(objectid), "w", newline="", encoding="utf-8") as handle:
-        # "terms" (the topic index) is optional and kept when a transcript has it
-        header = HEADER + (["terms"] if any(row.get("terms") for row in rows) else [])
+        header = HEADER
         writer = csv.DictWriter(handle, fieldnames=header, extrasaction="ignore", lineterminator="\n")
         writer.writeheader()
         for row in rows:
@@ -572,158 +569,6 @@ def command_split(args):
     print(json.dumps({"dry_run": bool(args.dry_run), "limit_words": options["trigger"], "interviews": report}, indent=1))
 
 
-# ---------- topic index (the same rules as tools/transcript-prep/js/concepts.js and _plugins/topic_index.rb) ----------
-
-TOPIC_INDEX = os.path.join(SITE, "_data", "topic-index.csv")
-COMMON = set(("a an and at by for from in of on or the to with going being having doing making getting "
-    "mother mom mama father dad papa parent son daughter child kid baby boy girl brother sister aunt uncle cousin grandmother grandma "
-    "grandfather grandpa grandparent grandchild grandson granddaughter husband wife family relative friend neighbor people person man men woman women "
-    "house home room kitchen bedroom bed table chair door window yard garden porch floor wall roof basement cellar "
-    "food meal breakfast lunch dinner supper bread butter milk egg meat water coffee tea sugar fruit vegetable cooking baking eating "
-    "car truck bus road street town city country state place building store shop office hotel "
-    "school teacher student class grade lesson book reading writing education learning college "
-    "church god prayer sunday bible religion "
-    "work job working money pay wage business boss worker employment career "
-    "time day night morning evening week month year summer winter spring fall season today yesterday "
-    "life living thing stuff way kind lot part story memory history change past old new young age childhood "
-    "doctor hospital medicine sick sickness illness health death dying birth marriage wedding married divorce funeral "
-    "dog cat horse cow animal chicken pig "
-    "game play playing fun party dance dancing music song singing movie show radio television tv newspaper telephone phone letter "
-    "clothes clothing dress shoe coat hat "
-    "weather rain snow sun cold hot fire wood tree land farm farming field crop "
-    "war army soldier government law police "
-    "travel trip moving visit visiting vacation holiday christmas birthday "
-    "love hope fear trouble problem help care feeling community society world").split())
-
-
-def squeeze(text):
-    return re.sub(r"\s+", " ", str(text if text is not None else "")).strip()
-
-
-def norm_name(text):
-    import unicodedata
-    return squeeze(unicodedata.normalize("NFKC", str(text or "")).replace("‘", "'").replace("’", "'").replace("ʼ", "'").lower())
-
-
-def match_text(label):
-    return re.sub(r"\s*\([^()]*\)\s*$", "", str(label))
-
-
-def name_body(text):
-    return re.escape(text).replace("\\ ", r"\s+").replace("'", "['’]")
-
-
-def name_patterns(name):
-    key = norm_name(match_text(name))
-    variants = [key] + ([key.split(",")[0].strip()] if "," in key else [])
-    return [re.compile(r"(?<!\w)" + name_body(v) + r"(?:['’]?s|es)?(?!\w)", re.I) for v in dict.fromkeys(variants) if v]
-
-
-def term_matcher(term):
-    names = [term["label"]] + list(term.get("includes") or [])
-    tests = [p for n in names for p in name_patterns(n)]
-    masks = [re.compile(r"(?<!\w)" + name_body(norm_name(x)) + r"(?:['’]?s|es)?(?!\w)", re.I) for x in term.get("excludes") or []]
-
-    def find(text):
-        text = norm_name(text)
-        for mask in masks:
-            text = mask.sub(lambda m: " " * len(m.group(0)), text)
-        return any(t.search(text) for t in tests)
-    return find
-
-
-def all_lines():
-    """{interview id: [plain text of each line]}"""
-    out = {}
-    for name in sorted(os.listdir(TRANSCRIPTS)) if os.path.isdir(TRANSCRIPTS) else []:
-        if name.endswith(".csv"):
-            out[name[:-4]] = [plain_text(r.get("words")) for r in read_rows(name[:-4])]
-    return out
-
-
-def where_found(term, corpus):
-    find = term_matcher(term)
-    hits = {oid: [n for n, text in enumerate(lines) if find(text)] for oid, lines in corpus.items()}
-    hits = {oid: lines for oid, lines in hits.items() if lines}
-    return hits
-
-
-def is_everyday(name):
-    tokens = re.findall(r"[^\W_]+", match_text(name).lower())
-    def common(w):
-        return w in COMMON or re.sub(r"s$", "", w) in COMMON or re.sub(r"es$", "", w) in COMMON or re.sub(r"ies$", "y", w) in COMMON
-    return bool(tokens) and all(common(w) for w in tokens)
-
-
-def command_topicindex(args):
-    corpus = all_lines()
-    if not corpus:
-        sys.exit("No transcripts in %s" % TRANSCRIPTS)
-    with open(args.file, encoding="utf-8") as handle:
-        data = json.load(handle)
-    if args.action == "check":
-        items = data.get("nominations", data) if isinstance(data, dict) else data
-        merged = {}
-        for item in items:
-            name = squeeze(item.get("name"))
-            if not name:
-                continue
-            entry = merged.setdefault(norm_name(match_text(name)), {"name": name, "kind": item.get("kind", ""), "says": [], "nominated_in": set()})
-            entry["nominated_in"].add(item.get("interview", ""))
-            if item.get("says"):
-                entry["says"].append("%s: %s" % (item.get("interview", ""), item["says"]))
-        kept, dropped = [], []
-        for entry in merged.values():
-            hits = where_found({"label": entry["name"]}, corpus)
-            row = {"name": entry["name"], "kind": entry["kind"], "interviews": len(hits), "passages": sum(len(v) for v in hits.values()),
-                   "found_in": sorted(hits), "nominated_in": sorted(entry["nominated_in"]), "says": entry["says"]}
-            if not hits:
-                dropped.append(dict(row, reason="not used anywhere in the transcripts"))
-            elif is_everyday(entry["name"]) and entry["kind"] != "place":
-                dropped.append(dict(row, reason="made only of everyday words"))
-            else:
-                kept.append(row)
-        kept.sort(key=lambda r: (-r["interviews"], -r["passages"], r["name"].lower()))
-        for n, row in enumerate(kept):
-            row["n"] = n
-        print(json.dumps({"kept": kept, "dropped": dropped}, indent=1, ensure_ascii=False))
-        return
-    if os.path.exists(TOPIC_INDEX) and not args.overwrite:
-        sys.exit("%s already exists. Add --overwrite to replace it (ask first)." % TOPIC_INDEX)
-    plain = lambda t: squeeze(re.sub(r"[;=|:]", " ", str(t or "")))
-    records, report, seen = [["domain", "tag", "group", "terms"]], [], {}
-    for category in data.get("categories", []):
-        tag, groups = squeeze(category.get("tag")), {}
-        if not tag:
-            continue
-        for term in category.get("terms", []):
-            label = plain(term.get("label"))
-            key = norm_name(match_text(label))
-            if not label:
-                continue
-            if key in seen:
-                report.append({"term": label, "category": tag, "problem": "already filed under %s" % seen[key]})
-                continue
-            hits = where_found(term, corpus)
-            if not hits:
-                report.append({"term": label, "category": tag, "problem": "not found in any transcript, left out"})
-                continue
-            seen[key] = tag
-            names = [plain(x) for x in term.get("includes") or [] if plain(x)] + ["-" + plain(x) for x in term.get("excludes") or [] if plain(x)]
-            text = label + (" = " + " | ".join(names) if names else "")
-            if squeeze(term.get("definition")):
-                text += ": " + squeeze(term["definition"]).replace(";", ",")
-            groups.setdefault(squeeze(term.get("group")), []).append(text)
-            report.append({"term": label, "category": tag, "interviews": len(hits), "passages": sum(len(v) for v in hits.values())})
-        for group, texts in groups.items():
-            records.append([squeeze(category.get("domain")), tag, group, " ; ".join(texts)])
-    with open(TOPIC_INDEX, "w", newline="", encoding="utf-8") as handle:
-        csv.writer(handle, lineterminator="\n").writerows(records)
-    log_job(args, "Topic Index", 5, len(corpus),
-            "%d subjects under %d headings" % (sum(1 for r in report if "passages" in r), len(records) - 1))
-    print(json.dumps({"written": os.path.relpath(TOPIC_INDEX, SITE), "terms": sum(1 for r in report if "passages" in r), "report": report}, indent=1, ensure_ascii=False))
-
-
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     commands = parser.add_subparsers(dest="command", required=True)
@@ -761,16 +606,12 @@ def main():
     sentences_parser = commands.add_parser("sentences")
     sentences_parser.add_argument("id")
     sentences_parser.add_argument("line", type=int)
-    topic_parser = commands.add_parser("topicindex", parents=[record])
-    topic_parser.add_argument("action", choices=["check", "write"])
-    topic_parser.add_argument("file")
-    topic_parser.add_argument("--overwrite", action="store_true")
     commands.add_parser("validate")
     args = parser.parse_args()
     if args.command == "extract":
         sys.stdout.write(extract(args.file)[0])
     else:
-        {"rows": command_rows, "number": command_number, "apply": command_apply, "filters": command_filters, "index": command_index, "split": command_split, "sentences": command_sentences, "topicindex": command_topicindex, "validate": command_validate}[args.command](args)
+        {"rows": command_rows, "number": command_number, "apply": command_apply, "filters": command_filters, "index": command_index, "split": command_split, "sentences": command_sentences, "validate": command_validate}[args.command](args)
 
 
 if __name__ == "__main__":

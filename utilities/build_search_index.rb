@@ -20,14 +20,10 @@
 #
 # It also writes <site>/pagefind/context/<objectid>.json, the whole interview as [speaker, time, text] rows.
 #
-# Filters per passage: theme (the coded tags), interview, spot (which twentieth of the interview, "00".."19"),
-# and term: the TOP_TERMS most-used Topic Index terms. Term matching (aliases, exclusions, text fallback)
-# is done by _plugins/topic_index.rb, so this reads its output from a built site: <site>/topic-index.html
-# and <site>/assets/data/topic-index/<category>.json. Without a built site the index still builds, just
-# without the term filter.
+# Filters per passage: theme (the coded tags), interview, spot (which twentieth of the interview, "00".."19").
 #
-# The index is skipped when nothing it depends on has changed (a hash of the transcripts, metadata, term
-# matches and this script is kept in .cache/search-index.hash).
+# The index is skipped when nothing it depends on has changed (a hash of the transcripts, metadata and
+# this script is kept in .cache/search-index.hash).
 #
 #   ruby utilities/build_search_index.rb [--force] [--site=_site] [--out=_site/pagefind]
 
@@ -48,10 +44,6 @@ HASH_FILE = '.cache/search-index.hash'
 TRANSCRIPTS = '_data/transcripts'
 # the metadata CSV is the one named by `metadata:` in _config.yml (as in CollectionBuilder)
 METADATA = "_data/#{YAML.safe_load(File.read('_config.yml'), aliases: true)['metadata']}.csv"
-TOP_TERMS = 100
-# `topic-index: false` in _data/theme.yml turns the Topic Index off everywhere, this term filter included
-THEME = File.exist?('_data/theme.yml') ? (YAML.safe_load(File.read('_data/theme.yml'), aliases: true) || {}) : {}
-TOPIC_INDEX_ON = THEME['topic-index'] != false && THEME['subject-index'] != false
 SPOTS = 20
 MIN_WORDS = 5 # "Yes." / "Uh-huh." make poor search results
 STARTED = Process.clock_gettime(Process::CLOCK_MONOTONIC)
@@ -88,42 +80,12 @@ def esc(value)
   CGI.escapeHTML(value.to_s)
 end
 
-# ---- term filter: "<objectid>:<row>" => [term labels], for the most-used terms ----
-class TopicIndexOff < StandardError; end
-terms_at = Hash.new { |h, k| h[k] = [] }
-begin
-  raise TopicIndexOff unless TOPIC_INDEX_ON
-
-  html = File.read(File.join(SITE, 'topic-index.html'), encoding: 'utf-8')
-  data = JSON.parse(html[%r{<script type="application/json" id="ti-data">(.*?)</script>}m, 1])
-  all = data.flat_map { |cat| cat['terms'].map { |t| t.merge('slug' => cat['slug']) } }
-  seen = {}
-  top = all.each_with_index.sort_by { |t, i| [-t['count'], i] }.map(&:first).select { |t| !seen[t['label'].downcase] && (seen[t['label'].downcase] = true) }.first(TOP_TERMS)
-  files = {}
-  top.each do |t|
-    files[t['slug']] ||= JSON.parse(File.read(File.join(SITE, 'assets/data/topic-index', "#{t['slug']}.json"), encoding: 'utf-8'))
-    f = files[t['slug']]
-    idx = f['fields'].each_with_index.to_h
-    (f['terms'][t['key']] || []).each do |row|
-      key = "#{row[idx['objectid']]}:#{row[idx['line']]}"
-      terms_at[key] << t['label'] unless terms_at[key].include?(t['label'])
-    end
-  end
-  puts "Term filter: #{top.size} terms on #{terms_at.size} passages"
-rescue TopicIndexOff
-  puts 'Term filter: off (topic-index: false in _data/theme.yml)'
-rescue StandardError => e
-  terms_at.clear
-  warn "No term filter (#{e.message.lines.first.to_s.strip}). Run `jekyll build` first to add it."
-end
-
 # ---- skip when nothing changed ----
 meta_rows = read_csv(METADATA).to_h { |r| [r['objectid'], r] }
 transcripts = Dir.children(TRANSCRIPTS).select { |f| f.end_with?('.csv') }.sort
 digest = Digest::SHA1.new
 digest << File.binread(__FILE__) << File.binread(METADATA)
 transcripts.each { |f| digest << File.binread(File.join(TRANSCRIPTS, f)) }
-digest << JSON.generate(terms_at.map { |k, v| [k, v.sort] }.sort)
 digest << OUT # the hash is kept per output folder, so a build elsewhere (--out) never marks this one up to date
 digest = digest.hexdigest
 if !ARGS['force'] && File.exist?(File.join(OUT, 'pagefind.js')) && File.exist?(HASH_FILE) && File.read(HASH_FILE) == digest
@@ -161,17 +123,15 @@ transcripts.each do |file|
       next
     end
     themes = r['tags'].to_s.split(';').map(&:strip).reject(&:empty?)
-    terms = r['terms'].to_s.split(';').map(&:strip).reject(&:empty?)
     spot = format('%02d', [SPOTS - 1, (i.to_f / rows.size * SPOTS).floor].min)
     meta = { 'interview_title' => title, 'speaker' => speaker, 'timestamp' => r['timestamp'].to_s, 'interview' => id,
              'row' => i.to_s, 'year' => year, 'themes' => themes.join(';'), 'text' => nil }
-    filters = { 'theme' => themes, 'interview' => [title], 'spot' => [spot], 'term' => terms_at["#{id}:#{i}"] }
+    filters = { 'theme' => themes, 'interview' => [title], 'spot' => [spot] }
 
     # Filters and meta are read from attributes, never from text, so they stay out of the searchable
     # content and values with commas ("Troy, Montana") survive intact.
     body = +%(<!doctype html><html lang="en"><body data-pagefind-body>)
     body << %(<p data-pagefind-meta="text">#{esc(text)}</p>)
-    body << %(<p>#{esc(terms.join(' '))}</p>) unless terms.empty?
     meta.each { |k, v| body << %(<i hidden data-pagefind-meta="#{k}[data-v]" data-v="#{esc(v)}"></i>) unless v.nil? }
     filters.each { |k, vals| vals.each { |v| body << %(<i hidden data-pagefind-filter="#{k}[data-v]" data-v="#{esc(v)}"></i>) } }
     body << '</body></html>'

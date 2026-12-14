@@ -5,7 +5,7 @@ description: Turn interview or oral history transcripts (.docx, .pdf, .rtf, .txt
 
 # OHD transcripts: convert, find topics, tag
 
-On the site, the topics in `_data/filters.csv` are called **Themes** (the Themes page and the theme bar on interview pages), and the people-places-things finding aid is the **Topic Index** (`_data/topic-index.csv`). This skill still says "topics" for the filters.csv list, to match the `tags` column.
+On the site, the topics in `_data/filters.csv` are called **Themes** (the Themes page and the theme bar on interview pages). This skill still says "topics" for the filters.csv list, to match the `tags` column.
 
 You are helping someone prepare interviews for an Oral History as Data site. They may not be
 technical. Work from the root of the site (the folder holding `_config.yml` and `_data/`).
@@ -67,8 +67,8 @@ anything that looks wrong, such as a scanned PDF with very little text.
 
 ### 1b. Split long paragraphs (optional, do it now)
 
-Converted transcripts sometimes hold paragraphs of 300 words or more, which makes search, tags and
-the topic index land bluntly. Check with `ohd split --all --dry-run` and, if any are over the limit,
+Converted transcripts sometimes hold paragraphs of 300 words or more, which makes search and tags
+land bluntly. Check with `ohd split --all --dry-run` and, if any are over the limit,
 follow the **ohd-split** skill (`.claude/skills/ohd-split/SKILL.md`). It cuts by rule, with no AI,
 between sentences, and changes line numbers, so do it before step 2 and not after tagging.
 
@@ -144,11 +144,6 @@ the full guidance on choosing natural sections and the commands. In short: read 
 lines (`ohd number ID`), write `{"sections": [{"start": 0, "title": "...", "description": "..."}]}`
 letting the conversation set the sections (uneven, skimmable, roughly ten to thirty, judged by
 subject and not by timestamps), then save with `ohd index ID sections.json`.
-
-A topic index (`_data/topic-index.csv`: the places, organizations, events and ways of doing
-things particular to the collection) is built by the **ohd-topic-index** skill
-(`.claude/skills/ohd-topic-index/SKILL.md`), which also drafts a portrait of the collection first.
-Offer it once the transcripts are final.
 
 ### 6. Check and hand over
 

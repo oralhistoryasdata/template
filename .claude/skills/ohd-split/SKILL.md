@@ -1,14 +1,14 @@
 ---
 name: ohd-split
-description: Break up very long paragraphs in Oral History as Data transcript CSVs (default 230 words) by cutting between sentences, so search, themes and the topic index land on shorter passages. Runs a script with no AI by default. Use when someone asks to split, break up or shorten long paragraphs, long cells or long turns in _data/transcripts, or when a converted transcript has paragraphs over about 230 words. Needs only Python 3.
+description: Break up very long paragraphs in Oral History as Data transcript CSVs (default 230 words) by cutting between sentences, so search and themes land on shorter passages. Runs a script with no AI by default. Use when someone asks to split, break up or shorten long paragraphs, long cells or long turns in _data/transcripts, or when a converted transcript has paragraphs over about 230 words. Needs only Python 3.
 ---
 
 # OHD split: long paragraphs
 
-Search, the theme bar and the Topic Index all work one transcript row (one paragraph) at a time, so a
+Search and the theme bar both work one transcript row (one paragraph) at a time, so a
 300-word row is a blunt result. This cuts long rows **only between sentences**; no word is changed.
 The first piece keeps the speaker, time and tags. Later pieces have no speaker or time (which is how the
-site already shows a turn that continues) and carry the same tags and `terms`.
+site already shows a turn that continues) and carry the same tags.
 
 The default is the **rule**, the same one the browser tool (`tools/transcript-prep/`) uses: pieces of
 about 150 words, cut at the sentence end nearest the even position, drawn toward a sentence that opens
@@ -19,7 +19,7 @@ Work from the site root. `ohd` below is `python3 .claude/skills/ohd-transcripts/
 
 ## Run it before anything built on line numbers
 
-Splitting renumbers lines. Do it **before** tagging, indexing or the topic index. If an interview
+Splitting renumbers lines. Do it **before** tagging or indexing. If an interview
 already has tags, they are kept on every piece. If it has an Index (`line` column) the script moves the
 line numbers with the lines. Tell the person that anything chosen by line number outside those (for
 example a saved index you wrote by hand) needs checking.
