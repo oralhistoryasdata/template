@@ -28,58 +28,6 @@ The file is named after the interview's `objectid` (or its `object-transcript` v
 Transcript Prep drafts these when "Also write an index for each interview" is ticked in step 2;
 `_data/indexes/example.csv` is a sample.
 
-## Topic index (`_data/topic-index.csv`)
-
-Themes (`filters.csv`) are up to 20 broad subjects with a color each. A topic index is the
-other kind of finding aid: the places, organizations, events, objects and ways of doing things
-that are particular to this collection, under headings named for it. It is meant as a portrait
-of the time and place the speakers describe, not a list of everything they mention. A site can have either or
-both. With a `topic-index.csv` the site gets:
-
-- the **Topic Index** page (`pages/topic-index.md`): search, browse by category or A-Z,
-  open a subject to read its passages grouped by interview, and follow "see also" to the
-  subjects that come up beside it. Each subject has its own address (`?term=`).
-- **In this interview** on each interview page: a button beside the theme menu that opens a
-  list of the subjects mentioned in that interview. Choosing one steps through its lines and
-  links to its passages in the other interviews.
-
-Without the file neither appears; remove the "Topic Index" row from `_data/config-nav.csv`
-if you do not use it.
-
-| Column | What it holds |
-|---|---|
-| `tag` | The category, such as `Places` or `Writing tools`. Rows with the same category are merged. |
-| `terms` | The category's subjects, separated by `;`. |
-| `domain`, `group` | Optional, for compatibility with other OHD sites; not shown on this page. |
-
-Transcript Prep builds this file in its step 5, and writes a `_processing/` folder beside
-`_data/` recording what its AI model nominated, kept and left out, along with the summary it
-wrote of each interview. The folder is not published; keep it as the record of how the index
-was made.
-
-A subject is written `Label = also this | and this | -but not this phrase: A definition`.
-
-- A line of a transcript belongs to the subject when it holds the label or any name after
-  `=`, as a whole word, in any letter case, with or without a plural ending.
-- A name with a leading minus is matched exactly as typed, and a line where the subject
-  occurs only inside it is left out: `Word processor = Word | -word` finds "Word" but not
-  "word"; `British = England | -British Columbia` skips "British Columbia".
-- A note in brackets is shown but not matched: `Boise (Ada County)` finds "Boise".
-- The definition is optional and shown when the subject is opened.
-
-Transcripts may also have a `terms` column listing the subjects of each line, separated by
-`;`. A subject listed there is taken from the column (so a line can belong to a subject
-without naming it); a subject that appears in no `terms` column is found by its words.
-Transcript Prep (step 5) writes both the CSV and the column. Only transcripts with a row in
-the metadata are indexed, since passages link to interview pages.
-
-| Option in `_data/theme.yml` | What it does |
-|---|---|
-| `topic-drawer: false` | Interview pages do not offer "In this interview". |
-| `topic-index: false` | Interview pages stop linking to the Topic Index page (use it if you remove the page). |
-| `topic-index-context-words: 25` | Words shown on either side of the subject in each passage. |
-| `topic-index-related: 6` | How many "see also" subjects to list; `0` for none. |
-
 ## Interview page options (`_data/theme.yml`)
 
 | Option | What it does |
@@ -103,22 +51,22 @@ the metadata are indexed, since passages link to interview pages.
 - `filterLines(slug)`, `searchLines(text)`, `resetVals()` and `scrollToLine(id)` still work.
 - The scrollama library and `.media-scroll-wrapper` are no longer part of the page.
 
-## Renamed: Themes and Topic Index
+## Renamed: Themes
 
-The two collection-wide features changed names to match the UI Libraries collections template.
+The collection-wide visualization changed its name to match the UI Libraries collections template.
 
 | Was | Is now |
 |---|---|
 | Visualization (`/visualization.html`, `layout: visualization`) | **Themes** (`/themes.html`, `layout: themes`) |
-| Subject Index (`/subject-index.html`) | **Topic Index** (`/topic-index.html`) |
-| `_data/subject-map.csv` | `_data/topic-index.csv` |
-| `assets/data/topic-viz/`, `assets/data/subject-map/` | `assets/data/themes/`, `assets/data/topic-index/` |
+| `assets/data/topic-viz/` | `assets/data/themes/` |
 | `visualization-size`, `visualization-compact-threshold`, `topic-viz-*`, `home-page-visualization` | `themes-size`, `themes-compact-threshold`, `themes-*`, `home-page-themes` |
-| `subject-index`, `subject-drawer`, `subject-map-*` | `topic-index`, `topic-drawer`, `topic-index-*` |
 
 Old option names in `_data/theme.yml` still work (the build prints a note naming the new key), via
 `_plugins/legacy_theme_keys.rb`. Pages, layouts and data files are not aliased: on an existing site
 rename `pages/visualization.md` to `pages/themes.md` (set `layout: themes`, `permalink: /themes.html`),
-`pages/subject-index.md` to `pages/topic-index.md` (`layout: topic-index`), `_data/subject-map.csv` to
-`_data/topic-index.csv`, and update the rows in `_data/config-nav.csv`. The per-interview **Index** tab
-(`_data/indexes/`) and the `tags` and `terms` transcript columns keep their names.
+and update the row in `_data/config-nav.csv`. The per-interview **Index** tab (`_data/indexes/`) and
+the `tags` transcript column keep their names.
+
+The Topic Index (`/topic-index.html`, `_data/topic-index.csv`, the "In this interview" drawer and the
+search page's Topic Index filter) has been removed. Its `topic-index-*` and `topic-drawer` options in
+`_data/theme.yml` are now ignored, and a leftover `terms` column in a transcript is not used.

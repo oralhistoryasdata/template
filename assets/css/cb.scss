@@ -64,9 +64,6 @@ $theme-link-color: {{ site.data.theme.link-color | default: '""' }};
 /* Themes page and the interview page theme bar */
 @use "themes";
 
-/* topic index page and the "In this interview" list on interview pages */
-@use "topic-index";
-
 {% if ohd-look %}/* the OHD fonts (off with base-layout: CB in theme.yml) */
 @use "ohd-look" with (
   $base-font-family: $theme-base-font-family,

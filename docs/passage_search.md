@@ -7,11 +7,10 @@ The search is built on [Pagefind](https://pagefind.app). Only **Ruby** is needed
 ## How it works
 
 ```
-_data/transcripts/*.csv ─┐
-the metadata CSV (`metadata:` in `_config.yml`) ──────────┤                           ┌─> _site/pagefind/   the index (what the browser loads)
-_site/topic-index.html ┼─> utilities/              │
-_site/assets/data/       │   build_search_index.rb ──┤
-   topic-index/*.json ─┘   (rake search_index)     └─> _site/pagefind/context/<id>.json   whole interviews
+_data/transcripts/*.csv ─────────────────────────┐                             ┌─> _site/pagefind/   the index (what the browser loads)
+                                                 ├─> utilities/                │
+the metadata CSV (`metadata:` in `_config.yml`) ─┘   build_search_index.rb ────┤
+                                                     (rake search_index)       └─> _site/pagefind/context/<id>.json   whole interviews
                                     │
                                     └─ stages .cache/passages/<id>/<row>.html, runs the pagefind binary on them
 ```
@@ -24,18 +23,11 @@ _site/assets/data/       │   build_search_index.rb ──┤
    |---|---|
    | `theme` | the transcript's `tags` column |
    | `interview` | the interview title from `the metadata CSV (`metadata:` in `_config.yml`)` |
-   | `term` | the 100 most-used Topic Index terms (see below) |
    | `spot` | which twentieth of the interview the passage falls in (`00`–`19`) |
 
    and this **meta**: speaker, timestamp, interview id, row number, year, the passage text. The search page builds the link to the passage from the interview id and row number (`items/<id>.html?line=<id><row>`), which `transcript-js.html` reads to scroll to the line.
 4. The builder also writes `_site/pagefind/context/<id>.json` for every interview: all its rows as `[speaker, time, text]`. Nothing on the current search page loads them. They are there for showing the lines around a passage.
-5. **The search page** (`pages/search.md`, layout `_layouts/passage-search.html`, script `_includes/js/passage-search-js.html`) loads only the parts of the index a query needs, and draws the sidebar, active-filter chips and results. The URL holds the state (`?q=`, `?theme=`, `?term=`, `?interview=`, `?sort=`), so searches can be linked to.
-
-### Where "Topic Index" comes from
-
-The `term` filter is the [Topic Index](../_plugins/topic_index.rb). That plugin decides which passages belong to a term (the transcript's `terms` column, aliases, exclusions, and a text fallback) and writes its results into `_site`. The index builder reads that output, so the term matching lives in one place. If `_site` has no topic index yet, the index still builds, just without the term filter.
-
-This also means a wrong tag in a transcript's `terms` column shows up in search. Fix the tag in `_data/transcripts/*.csv`, rebuild the site, then rebuild the index.
+5. **The search page** (`pages/search.md`, layout `_layouts/passage-search.html`, script `_includes/js/passage-search-js.html`) loads only the parts of the index a query needs, and draws the sidebar, active-filter chips and results. The URL holds the state (`?q=`, `?theme=`, `?interview=`, `?sort=`), so searches can be linked to.
 
 ## Setting it up
 
@@ -58,7 +50,7 @@ You need Ruby and Bundler, which the rest of the site already requires.
    rake search_index
    ```
 
-   `rake search_index` builds the site first if `_site/topic-index.html` is missing. The index is written to `_site/pagefind/`.
+   `rake search_index` builds the site first if `_site` is missing. The index is written to `_site/pagefind/`.
 
 3. **Serve and open `/search/`**
 
@@ -74,12 +66,10 @@ For production, `rake deploy` runs a production build and then the index.
 
 Jekyll never copies or deletes `_site/pagefind` (`keep_files: [pagefind]` in `_config.yml`), so ordinary site rebuilds and `jekyll serve` leave the index alone. That is what keeps site builds fast. Rebuild the index only when the things it reads change:
 
-- transcript text, `tags` or `terms` columns
+- transcript text or the `tags` column
 - `the metadata CSV (`metadata:` in `_config.yml`)` (interview titles, dates)
-- `_data/topic-index.csv` (term names, aliases, exclusions), which also means a site build first
 
 ```
-bundle exec jekyll build   # only if the topic index changed
 rake search_index
 ```
 
@@ -95,7 +85,6 @@ Layout, style and script edits (the search page itself) need no index rebuild.
 | `rakelib/deploy.rake` | `search_index`, `serve` and `deploy` tasks |
 | `pages/search.md`, `_layouts/passage-search.html` | the page |
 | `_includes/js/passage-search-js.html` | the page's script (Pagefind queries, filters, results) |
-| `_plugins/topic_index.rb` | term matching for the `term` filter |
 | `_config.yml` | `keep_files: [pagefind]`; `pagefind/` and `.cache/` excluded from the build |
 | `Gemfile` | `jekyll-pagefind` (`require: false`), for its bundled binary |
 | `.cache/` | staging HTML and the change-detection hash (git-ignored) |
@@ -105,6 +94,4 @@ Layout, style and script edits (the search page itself) need no index rebuild.
 
 - **"Search is not available here. Build the search index first."** `_site/pagefind/pagefind.js` is missing. Run `rake search_index`.
 - **"No pagefind binary found."** Run `bundle install`, or install Pagefind and set `PAGEFIND_BIN` / `PATH` as above.
-- **No "Topic Index" filter.** The index was built without a built site. Run `bundle exec jekyll build`, then `rake search_index FORCE=1`.
 - **The index folder is huge or the build is slow.** Delete any old `./pagefind/` folder in the repo root. It is ignored now, but old copies can be hundreds of MB. The builder empties `_site/pagefind` itself before each build.
-- **A term filter returns the wrong passages.** Check the `terms` column of the transcript rows involved. The filter returns exactly the rows tagged with that term.

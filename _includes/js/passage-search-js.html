@@ -4,7 +4,6 @@
   counts, and each group's passages are fetched only when the group is drawn. {%- endcomment -%}
 <style>
 #ps-root [hidden] { display: none !important; } /* beats d-flex on rows that start hidden */
-    .ps-band { border-left: 4px solid var(--bs-primary, #0d6efd); padding-left: 1rem; }
   .ps-n { opacity: .65; font-size: .85em; }
   .ps-dot { display: inline-block; width: .7em; height: .7em; border-radius: 50%; margin-right: .35em; flex: none; }
   .ps-facet-label { display: flex; align-items: baseline; }
@@ -24,29 +23,28 @@
 <script type="module">
 (function () {
   var root = document.getElementById('ps-root');
-  var base = root.dataset.base, SHOWN = 4, GROUPS = 10, FILTER_AT = 30, INDEX_URL = root.dataset.index;
+  var base = root.dataset.base, SHOWN = 4, GROUPS = 10, FILTER_AT = 30;
   var colors = JSON.parse(document.getElementById('ps-colors').textContent);
   var el = {
-    q: document.getElementById('ps-q'), explore: document.getElementById('ps-explore'),
+    q: document.getElementById('ps-q'),
     facets: document.getElementById('ps-facets'), active: document.getElementById('ps-active'), chips: document.getElementById('ps-chips'),
     head: document.getElementById('ps-results-head'), heading: document.getElementById('ps-results-heading'), sort: document.getElementById('ps-sort'),
     out: document.getElementById('ps-results'), more: document.getElementById('ps-more'), msg: document.getElementById('ps-msg'), count: document.getElementById('ps-filter-count')
   };
-  // size: values shown before "Show all". Topic Index = the most-used Topic Index terms.
+  // size: values shown before "Show all"
   var FACETS = [
-    { key: 'term', label: 'Topic Index', plural: 'topics and terms', open: true, size: 10 },
     { key: 'theme', label: 'Theme', plural: 'themes', open: true, size: 99 },
     { key: 'interview', label: 'Interview', plural: 'interviews', open: true, size: 8 }
   ];
-  var state = { q: '', theme: [], term: [], interview: [], sort: 'count' };
-  var ui = { theme: { showAll: false, filter: '' }, term: { showAll: false, filter: '' }, interview: { showAll: false, filter: '' } };
+  var state = { q: '', theme: [], interview: [], sort: 'count' };
+  var ui = { theme: { showAll: false, filter: '' }, interview: { showAll: false, filter: '' } };
   var pf = null, totals = {}, counts = {}, groups = [], drawn = 0, run = 0, cur = null;
   var collator = new Intl.Collator('en', { numeric: true, sensitivity: 'base' });
 
   function esc(s) { var d = document.createElement('div'); d.textContent = s == null ? '' : String(s); return d.innerHTML; }
   function plural(n, w) { return n.toLocaleString() + ' ' + w + (n === 1 ? '' : 's'); }
   function colorOf(t) { return colors[String(t).toLowerCase()] || '#999'; }
-  function hasFilters() { return state.q || state.theme.length || state.term.length || state.interview.length; }
+  function hasFilters() { return state.q || state.theme.length || state.interview.length; }
 
   async function load() {
     if (pf) return pf;
@@ -54,12 +52,11 @@
     catch (e) { pf = null; el.msg.textContent = 'Search is not available here. Build the search index first (rake search_index).'; throw e; }
     return pf;
   }
-  // theme and term narrow (all); interview is "any" since a passage belongs to one interview.
+  // theme narrows (all); interview is "any" since a passage belongs to one interview.
   // skip: a facet left out, to count that facet's other values as if it were unselected
   function filterOpts(skip) {
     var f = {};
     if (state.theme.length) f.theme = { all: state.theme };
-    if (state.term.length) f.term = { all: state.term };
     if (state.interview.length && skip !== 'interview') f.interview = { any: state.interview };
     return Object.keys(f).length ? { filters: f } : {};
   }
@@ -67,7 +64,7 @@
   // ---- url ----
   function readUrl() {
     var p = new URLSearchParams(location.search);
-    state.q = p.get('q') || ''; state.theme = p.getAll('theme').filter(Boolean); state.term = p.getAll('term').filter(Boolean); state.interview = p.getAll('interview').filter(Boolean);
+    state.q = p.get('q') || ''; state.theme = p.getAll('theme').filter(Boolean); state.interview = p.getAll('interview').filter(Boolean);
     state.sort = p.get('sort') === 'alpha' ? 'alpha' : 'count';
     el.q.value = state.q; el.sort.value = state.sort;
   }
@@ -75,7 +72,6 @@
     var p = new URLSearchParams();
     if (state.q) p.set('q', state.q);
     state.theme.forEach(function (t) { p.append('theme', t); });
-    state.term.forEach(function (t) { p.append('term', t); });
     state.interview.forEach(function (t) { p.append('interview', t); });
     if (state.sort !== 'count') p.set('sort', state.sort);
     var s = p.toString(); history.replaceState(null, '', location.pathname + (s ? '?' + s : ''));
@@ -86,15 +82,13 @@
     el.facets.innerHTML = FACETS.map(function (f, i) {
       var id = 'ps-facet-' + i;
       var filter = f.key !== 'theme' ? '<label class="form-label small d-block" id="' + id + '-fl" hidden>Filter ' + f.plural + '<input type="search" class="form-control form-control-sm mt-1 ps-facet-filter" data-facet="' + f.key + '"></label>' : '';
-      var tail = f.key === 'term' ? '<a class="btn btn-sm btn-outline-primary mt-2" href="' + esc(INDEX_URL) + '">Browse the full index &rarr;</a>' : '';
       return '<fieldset class="mb-3"><legend class="mb-1"><button type="button" class="browse-facet-toggle btn btn-link" id="' + id + '-toggle" aria-expanded="' + f.open + '" aria-controls="' + id + '" data-facet="' + f.key + '">' + f.label + '</button></legend>' +
         '<div id="' + id + '"' + (f.open ? '' : ' hidden') + '>' + filter + '<ul class="list-unstyled mb-1" data-values="' + f.key + '"></ul>' +
-        '<button type="button" class="btn btn-sm btn-link px-0 ps-facet-more" data-facet="' + f.key + '" hidden></button>' + tail + '</div></fieldset>';
+        '<button type="button" class="btn btn-sm btn-link px-0 ps-facet-more" data-facet="' + f.key + '" hidden></button></div></fieldset>';
     }).join('');
   }
   function renderFacets() {
     FACETS.forEach(function (f, i) {
-      var fs = document.getElementById('ps-facet-' + i).parentNode; fs.hidden = f.key === 'term' && !Object.keys(totals.term || {}).length;
       var id = 'ps-facet-' + i, sel = state[f.key], c = counts[f.key] || {}, u = ui[f.key];
       var entries = Object.keys(totals[f.key] || {}).map(function (v) { return [v, c[v] || 0]; })
         .filter(function (e) { return e[1] > 0 || sel.indexOf(e[0]) > -1; });
@@ -112,12 +106,11 @@
       more.textContent = u.showAll ? 'Show fewer ' + f.plural : 'Show all ' + matching.length + ' ' + f.plural;
       var fl = document.getElementById(id + '-fl'); if (fl) fl.hidden = entries.length <= FILTER_AT;
     });
-    var n = state.theme.length + state.term.length + state.interview.length;
+    var n = state.theme.length + state.interview.length;
     el.count.textContent = n ? '(' + n + ')' : '';
   }
   function renderChips() {
     var chips = [];
-    state.term.forEach(function (t) { chips.push({ f: 'term', v: t, html: esc(t), label: t }); });
     state.theme.forEach(function (t) { chips.push({ f: 'theme', v: t, html: '<span class="ps-dot" style="background:' + colorOf(t) + '"></span>' + esc(t), label: 'theme ' + t }); });
     state.interview.forEach(function (t) { chips.push({ f: 'interview', v: t, html: esc(t), label: 'interview ' + t }); });
     el.active.hidden = !(chips.length || state.q);
@@ -130,14 +123,14 @@
     var my = ++run; writeUrl(); renderChips();
     if (!hasFilters()) {
       counts = totals; renderFacets(); groups = []; el.out.replaceChildren(); el.more.hidden = true; el.msg.textContent = '';
-      el.head.hidden = true; if (el.explore) el.explore.hidden = false; return;
+      el.head.hidden = true; return;
     }
-    if (el.explore) el.explore.hidden = true; el.head.hidden = false;
+    el.head.hidden = false;
     el.heading.textContent = 'Searching…';
     var p; try { p = await load(); } catch (e) { return; }
     var r = await (state.q ? p.debouncedSearch(state.q, filterOpts(), 200) : p.search(null, filterOpts()));
     if (r === null || my !== run) return; // a newer search replaced this one
-    cur = { q: state.q, theme: state.theme.slice(), term: state.term.slice(), interview: state.interview.slice() };
+    cur = { q: state.q, theme: state.theme.slice(), interview: state.interview.slice() };
     counts = Object.assign({}, r.filters || {});
     if (state.interview.length) { // so more interviews can be added: count them without the interview filter itself
       var r2 = await (state.q ? p.search(state.q, filterOpts('interview')) : p.search(null, filterOpts('interview')));
@@ -166,7 +159,6 @@
       w = w.replace(/[^\p{L}\p{N}'-]/gu, ''); if (w.length < 2) return;
       var stem = w.length > 4 ? w.replace(/(ing|ed|es|s)$/, '') : w; pats.push(rx(stem) + '[\\p{L}\\p{N}\']*');
     });
-    cur.term.forEach(function (t) { pats.push(rx(t)); });
     var out = esc(text); if (!pats.length) return out;
     return out.replace(new RegExp('(?<![\\p{L}\\p{N}])(?:' + pats.join('|') + ')', 'giu'), '<mark>$&</mark>');
   }
@@ -175,7 +167,7 @@
     var m = d.meta || {};
     // the link to the passage's line is built from the record's meta (the index builder stores interview and row)
     var url = (m.row != null ? base + 'items/' + m.interview + '.html?line=' + encodeURIComponent(m.interview + m.row) : d.url) + (cur.q ? '&q=' + encodeURIComponent(cur.q) : '');
-    // the passage itself is in meta.text (the indexed content also has the term names appended)
+    // the passage itself is in meta.text
     var text = m.text != null ? m.text : (m.len ? d.content.slice(0, +m.len) : d.content);
     return '<li class="ps-passage"><blockquote><p class="mb-0">' + markup(text) + '</p></blockquote>' +
       '<div class="ps-cite">' + cite(m) + ' · <a href="' + esc(url) + '">' + (m.timestamp ? 'Open at ' + esc(m.timestamp) : 'Go to this line') + '</a></div></li>';
@@ -191,7 +183,7 @@
   }
   async function fillGroup(sec, g, my) {
     var p = await load(), ul = sec.querySelector('ul'), foot = sec.querySelector('.ps-foot');
-    var f = {}; if (cur.theme.length) f.theme = { all: cur.theme }; if (cur.term.length) f.term = { all: cur.term }; f.interview = g.title;
+    var f = {}; if (cur.theme.length) f.theme = { all: cur.theme }; f.interview = g.title;
     var r = await p.search(cur.q || null, { filters: f });
     if (my !== run || !r) return;
     if (!r.results.length) { sec.remove(); return; }
@@ -224,20 +216,7 @@
   el.q.addEventListener('focus', function () { load().then(function () { renderFacets(); }).catch(function () {}); }, { once: true });
   el.more.addEventListener('click', drawGroups);
   el.sort.addEventListener('change', function () { state.sort = el.sort.value; writeUrl(); sortGroups(); el.out.replaceChildren(); drawn = 0; drawGroups(); });
-  document.getElementById('ps-clear').addEventListener('click', function () { state.q = ''; state.theme = []; state.term = []; state.interview = []; el.q.value = ''; search(); el.q.focus(); });
-  // landing: the most-used terms, as the same filter the sidebar offers
-  function renderTopTerms() {
-    var ul = document.getElementById('ps-top-terms'); if (!ul) return;
-    var t = totals.term || {};
-    ul.innerHTML = Object.keys(t).sort(function (a, b) { return t[b] - t[a] || collator.compare(a, b); }).slice(0, 24).map(function (k) {
-      return '<li><button type="button" class="btn btn-sm btn-outline-primary ps-term" data-term="' + esc(k) + '">' + esc(k) + ' <span class="ps-n">' + t[k].toLocaleString() + '</span></button></li>';
-    }).join('');
-    if (!ul.children.length && el.explore) el.explore.querySelector('.ps-band').hidden = true;
-  }
-  if (el.explore) el.explore.addEventListener('click', function (e) {
-    var b = e.target.closest('.ps-term'); if (!b) return;
-    toggle('term', b.dataset.term, true); search(); el.q.focus();
-  });
+  document.getElementById('ps-clear').addEventListener('click', function () { state.q = ''; state.theme = []; state.interview = []; el.q.value = ''; search(); el.q.focus(); });
 
   el.facets.addEventListener('change', function (e) {
     var t = e.target; if (t.type !== 'checkbox') return;
@@ -259,6 +238,6 @@
   });
 
   buildFacets(); readUrl();
-  load().then(function () { renderTopTerms(); search(); }).catch(function () { search(); });
+  load().then(function () { search(); }).catch(function () { search(); });
 })();
 </script>
